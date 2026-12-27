@@ -368,7 +368,7 @@
 
   function calcPlates(targetKg, barKg, unit) {
     const isLb = unit === 'lb';
-    const target = isLb ? Math.round(targetKg * 2.20462) : targetKg;
+    const target = isLb ? Math.round(targetKg * 2.20462) : Math.round(targetKg * 2) / 2;
     const bar = isLb ? (barKg <= 15 ? 35 : 45) : barKg;
     let rem = Math.max(0, (target - bar) / 2);
     const out = [];
@@ -376,18 +376,6 @@
       while (rem + 1e-4 >= pl.w) { out.push(pl); rem -= pl.w; }
     }
     return { target, bar, unit: isLb ? 'lb' : 'kg', plates: out, rem: Math.round(rem * 100) / 100 };
-  }
-  function buildBarbellSvg(info) {
-    let xR = 256, xL = 184;
-    const plates = info.plates.map((p) => {
-      const y = 60 - p.h / 2;
-      const fg = p.c === '#f8fafc' || p.c === '#eab308' || p.c === '#cbd5e1' ? '#111' : '#fff';
-      const r = `<rect x="${xR}" y="${y}" width="${p.t}" height="${p.h}" rx="3.5" fill="${p.c}" stroke="rgba(255,255,255,.35)" stroke-width=".9"/><text x="${xR+p.t/2}" y="63" text-anchor="middle" font-size="7.2" font-weight="800" fill="${fg}">${p.w}</text>`;
-      const l = `<rect x="${xL-p.t}" y="${y}" width="${p.t}" height="${p.h}" rx="3.5" fill="${p.c}" stroke="rgba(255,255,255,.35)" stroke-width=".9"/><text x="${xL-p.t/2}" y="63" text-anchor="middle" font-size="7.2" font-weight="800" fill="${fg}">${p.w}</text>`;
-      xR += p.t + 2.2; xL -= p.t + 2.2;
-      return r + l;
-    }).join('');
-    return `<svg class="fit-barbell-svg" viewBox="0 0 440 120"><defs><linearGradient id="fitBarMetal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f1f5f9"/><stop offset=".5" stop-color="#64748b"/><stop offset="1" stop-color="#e2e8f0"/></linearGradient></defs><rect x="8" y="54" width="424" height="12" rx="6" fill="url(#fitBarMetal)"/><rect x="184" y="45" width="9" height="30" rx="2" fill="#cbd5e1"/><rect x="247" y="45" width="9" height="30" rx="2" fill="#cbd5e1"/>${plates}</svg>`;
   }
 
   let fitActive = false;
@@ -494,7 +482,8 @@
         const wName = (GROUPS[stats.weakId] && GROUPS[stats.weakId].name) || 'Quads';
         sayEl.textContent = `${stats.totalWkSets} sets. ${wName} next.`;
       } else {
-        const splitEx = allEx().filter((e) => (e.split || []).includes(fit.split));
+      // Also keep Rough Day rescue halving consistent when switching unit or presets
+    const splitEx = allEx().filter((e) => (e.split || []).includes(fit.split));
         const total = splitEx.reduce((s, e) => s + getCfg(e).sets, 0);
         const left = Math.max(0, total - stats.todaySets);
         sayEl.textContent = left ? `${fit.split}. ${left} sets left.` : 'Everything done.';
@@ -575,19 +564,6 @@
     line.hidden = false;
   }
 
-  function triggerWaterSplash(card) {
-    if (!card) return;
-    const art = card.querySelector('.fit-fuel-art');
-    if (!art) return;
-    const old = art.querySelector('.fit-water-splash');
-    if (old) old.remove();
-    const wrap = document.createElement('div');
-    wrap.className = 'fit-water-splash';
-    wrap.innerHTML = `<i class="stream"></i>` + [-14, -6, 2, 10, 18].map((bx, i) => `<i class="bub" style="left:calc(50% + ${bx * 0.4}px);width:${5 + (i%3)*2}px;height:${5 + (i%3)*2}px;--bx:${bx}px;animation-delay:${i * 0.04}s;"></i>`).join('');
-    art.appendChild(wrap);
-    setTimeout(() => wrap.remove(), 500);
-  }
-
   function ensureDom() {
     const app = document.getElementById('app');
     if (!app) return null;
@@ -648,6 +624,7 @@
       const wc = document.getElementById('fit-weak-callout'); if (wc) wc.hidden = true;
       const wl = document.getElementById('fit-weak-leader'); if (wl) wl.hidden = true;
       if (prevSun != null) { window.SUN = prevSun; prevSun = null; }
+      window.Barbell3D?.dispose?.();
       const wEl = document.getElementById('when'), sEl = document.getElementById('say');
       if (wEl && savedWhenHtml) wEl.innerHTML = savedWhenHtml;
       if (sEl && savedSayText) sEl.textContent = savedSayText;
@@ -788,76 +765,111 @@
     if (!sc) return;
     const iso = todayIso();
     const daySt = (fit.dayStatus && fit.dayStatus[iso]) || 'active';
+    const rough = document.body.dataset.rough === '1';
     fit.nutrition[iso] = fit.nutrition[iso] || { protein: 0 };
     const prot = Number(fit.nutrition[iso].protein || 0);
-    const pGoal = getProteinGoal();
-    const stg = proteinStage(prot, pGoal);
+    const rawGoal = getProteinGoal();
+    const effGoal = rough ? Math.max(20, Math.round(rawGoal * 0.5)) : rawGoal;
+    const stg = proteinStage(prot, effGoal);
     const popped = stg > lastBowlStage;
     lastBowlStage = stg;
 
-    sc.innerHTML = `
-      <div class="fit-score-top-mob">
-        <div class="fit-hero-dial" style="--fv:${score}">
-          <i class="g disc"></i>
-          <i class="fr0"></i>
-          <span class="fr2"><i class="fr1"></i></span>
-          <b>${score}</b>
-        </div>
-        <div class="fit-score-streak">
-          <div class="fit-score-foot">
-            <div class="fit-score-stat"><b>${stats.streak}</b><span>days in a row</span></div>
-            <div class="fit-score-stat"><b>${stats.totalWkSets}</b><span>wk sets</span></div>
+    // Mount Protein Bowl shell & 4 WebP <img> once so stage swaps crossfade seamlessly with ZERO flicker!
+    if (sc.dataset.mounted !== '1') {
+      sc.dataset.mounted = '1';
+      sc.innerHTML = `
+        <div class="fit-score-top-mob">
+          <div class="fit-hero-dial" id="fit-hero-dial">
+            <i class="g disc"></i>
+            <i class="fr0"></i>
+            <span class="fr2"><i class="fr1"></i></span>
+            <b id="fit-score-num">0</b>
           </div>
-          <button type="button" class="fit-rough-btn ${document.body.dataset.rough === '1' ? 'is-on' : ''}" id="fit-rough-btn">${document.body.dataset.rough === '1' ? 'Rough day ON' : 'Rough day?'}</button>
-          <div class="fit-status-strip" aria-label="Streak protection status">
-            ${[['rest','Rest'],['sick','Sick'],['travel','Travel']].map(([k,l]) => `<button type="button" class="fit-st-btn ${daySt === k ? 'on' : ''}" data-dst="${k}" title="Protect streak as ${l}">${l}</button>`).join('')}
-          </div>
-        </div>
-      </div>
-      <div class="fit-col-protein">
-        <section class="g fit-fuel-card" id="fit-card-protein">
-          <h2>Protein<span>${prot} of ${pGoal} g</span></h2>
-          <div class="fit-fuel-art">
-            <div class="fit-bowl-stack ${popped ? 'pop' : ''}">
-              ${[0,1,2,3].map((i) => `<img src="${PIX}fit/protein-bowl-${i}.webp" class="${stg === i ? 'on' : ''}" alt="Protein bowl stage ${i}">`).join('')}
+          <div class="fit-score-streak">
+            <div class="fit-score-foot">
+              <div class="fit-score-stat"><b id="fit-streak-num">0</b><span>days in a row</span></div>
+              <div class="fit-score-stat"><b id="fit-wksets-num">0</b><span>wk sets</span></div>
+            </div>
+            <button type="button" class="fit-rough-btn" id="fit-rough-btn">Rough day?</button>
+            <div class="fit-status-strip" aria-label="Streak protection status">
+              ${[['rest','Rest'],['sick','Sick'],['travel','Travel']].map(([k,l]) => `<button type="button" class="fit-st-btn" data-dst="${k}" title="Protect streak as ${l}">${l}</button>`).join('')}
             </div>
           </div>
-          <div class="fit-fuel-ctl">
-            <button type="button" class="less" id="fp-dec" aria-label="Remove protein">−</button>
-            <button type="button" id="fp-inc">+ 30 g</button>
-          </div>
-        </section>
-      </div>`;
-    sc.querySelector('#fit-rough-btn').onclick = () => {
-      const next = document.body.dataset.rough !== '1';
-      window.My27Commercial?.setRoughDay?.(next);
-      toast(next ? 'Rough day rescue ON: targets halved & twilight calm engaged.' : 'Back to full daily targets!');
-      window.My27Sound?.play('bead');
-      renderAllUI();
-    };
-    sc.querySelectorAll('[data-dst]').forEach((b) => {
-      b.onclick = () => {
-        fit.dayStatus = fit.dayStatus || {};
-        const k = b.dataset.dst;
-        fit.dayStatus[iso] = fit.dayStatus[iso] === k ? 'active' : k;
-        saveFit();
+        </div>
+        <div class="fit-col-protein">
+          <section class="g fit-fuel-card" id="fit-card-protein">
+            <h2>Protein<span id="fit-prot-lbl">0 of 160 g</span></h2>
+            <div class="fit-fuel-art">
+              <div class="fit-bowl-stack" id="fit-bowl-stack">
+                ${[0,1,2,3].map((i) => `<img src="${PIX}fit/protein-bowl-${i}.webp" data-bimg="${i}" alt="Protein bowl stage ${i}">`).join('')}
+              </div>
+            </div>
+            <div class="fit-fuel-ctl">
+              <button type="button" class="less" id="fp-dec" aria-label="Remove protein">−</button>
+              <button type="button" id="fp-inc">+ 30 g</button>
+            </div>
+          </section>
+        </div>`;
+
+      sc.querySelector('#fit-rough-btn').onclick = () => {
+        const next = document.body.dataset.rough !== '1';
+        window.My27Commercial?.setRoughDay?.(next);
+        toast(next ? 'Rough day rescue ON: targets halved & twilight calm engaged.' : 'Back to full daily targets!');
         window.My27Sound?.play('bead');
-        toast(fit.dayStatus[iso] === 'active' ? 'Day set to active training' : `Streak protected (${k})`);
         renderAllUI();
       };
-    });
-    sc.querySelector('#fp-inc').onclick = () => {
-      const prevStg = proteinStage(prot, pGoal);
-      fit.nutrition[iso].protein = prot + 30;
-      const nextStg = proteinStage(fit.nutrition[iso].protein, pGoal);
-      window.My27Sound?.play(nextStg > prevStg ? 'proteinStage' : 'protein');
-      saveFit(); renderAllUI();
-    };
-    sc.querySelector('#fp-dec').onclick = () => {
-      fit.nutrition[iso].protein = Math.max(0, prot - 10);
-      window.My27Sound?.play('uncheck');
-      saveFit(); renderAllUI();
-    };
+      sc.querySelectorAll('[data-dst]').forEach((b) => {
+        b.onclick = () => {
+          fit.dayStatus = fit.dayStatus || {};
+          const k = b.dataset.dst;
+          const curIso = todayIso();
+          fit.dayStatus[curIso] = fit.dayStatus[curIso] === k ? 'active' : k;
+          saveFit();
+          window.My27Sound?.play('bead');
+          toast(fit.dayStatus[curIso] === 'active' ? 'Day set to active training' : `Streak protected (${k})`);
+          renderAllUI();
+        };
+      });
+      sc.querySelector('#fp-inc').onclick = () => {
+        const curIso = todayIso();
+        fit.nutrition[curIso] = fit.nutrition[curIso] || { protein: 0 };
+        const curProt = Number(fit.nutrition[curIso].protein || 0);
+        const curGoal = document.body.dataset.rough === '1' ? Math.max(20, Math.round(getProteinGoal() * 0.5)) : getProteinGoal();
+        const prevStg = proteinStage(curProt, curGoal);
+        fit.nutrition[curIso].protein = curProt + 30;
+        const nextStg = proteinStage(fit.nutrition[curIso].protein, curGoal);
+        window.My27Sound?.play(nextStg > prevStg ? 'proteinStage' : 'protein');
+        saveFit(); renderAllUI();
+      };
+      sc.querySelector('#fp-dec').onclick = () => {
+        const curIso = todayIso();
+        fit.nutrition[curIso] = fit.nutrition[curIso] || { protein: 0 };
+        const curProt = Number(fit.nutrition[curIso].protein || 0);
+        fit.nutrition[curIso].protein = Math.max(0, curProt - 10);
+        window.My27Sound?.play('uncheck');
+        saveFit(); renderAllUI();
+      };
+    }
+
+    const dial = sc.querySelector('#fit-hero-dial');
+    if (dial) dial.style.setProperty('--fv', String(score));
+    const sNum = sc.querySelector('#fit-score-num'); if (sNum) sNum.textContent = String(score);
+    const stNum = sc.querySelector('#fit-streak-num'); if (stNum) stNum.textContent = String(stats.streak);
+    const wkNum = sc.querySelector('#fit-wksets-num'); if (wkNum) wkNum.textContent = String(stats.totalWkSets);
+    const rb = sc.querySelector('#fit-rough-btn');
+    if (rb) { rb.classList.toggle('is-on', rough); rb.textContent = rough ? 'Rough day ON' : 'Rough day?'; }
+    sc.querySelectorAll('[data-dst]').forEach((b) => b.classList.toggle('on', daySt === b.dataset.dst));
+    const pLbl = sc.querySelector('#fit-prot-lbl');
+    if (pLbl) pLbl.textContent = `${prot} of ${effGoal} g${rough ? ' · Rescue' : ''}`;
+    const stack = sc.querySelector('#fit-bowl-stack');
+    if (stack) {
+      stack.querySelectorAll('img[data-bimg]').forEach((im) => im.classList.toggle('on', Number(im.dataset.bimg) === stg));
+      if (popped) {
+        stack.classList.remove('pop');
+        void stack.offsetWidth;
+        stack.classList.add('pop');
+      }
+    }
   }
 
   function renderDockBar() {
@@ -919,7 +931,9 @@
     nav.innerHTML = tabs.map(([id,l]) => `<button type="button" class="${rightTab === id ? 'active' : ''}" data-frt="${id}">${l}</button>`).join('');
     nav.querySelectorAll('[data-frt]').forEach((b) => {
       b.onclick = () => {
-        rightTab = b.dataset.frt;
+        const next = b.dataset.frt;
+        if (rightTab === 'barbell' && next !== 'barbell') window.Barbell3D?.dispose?.();
+        rightTab = next;
         activeGroup = null; activeSub = null;
         if (window.Fitness3D) window.Fitness3D.focusGroup(null);
         renderAllUI();
@@ -1186,25 +1200,94 @@
 
   function renderBarbellPanel(panel) {
     const info = calcPlates(fit.barTargetKg || 60, fit.barWeightKg || 20, fit.unit);
-    const step = fit.unit === 'lb' ? 2.26796 : 2.5;
-    panel.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <strong style="font-size:1.02rem;">Barbell Plate Loader</strong>
-        <button type="button" class="fit-hdr-pill" id="bb-bar">Bar: ${fit.unit === 'lb' ? (fit.barWeightKg <= 15 ? '35 lb' : '45 lb') : fit.barWeightKg + ' kg'}</button>
-      </div>
-      <div class="fit-barbell-stage">
-        <div class="fit-bar-weight">${info.target} <span style="font-size:.96rem;opacity:.75;">${info.unit}</span></div>
-        ${buildBarbellSvg(info)}
-        <span class="ps-sub">Per side: ${info.plates.length ? info.plates.map((p) => p.w).join(' + ') + ' ' + info.unit : 'Empty bar'}</span>
-      </div>
-      <div class="ps-row" style="justify-content:center;gap:.4rem;margin-top:.3rem;">
-        <button type="button" class="fit-hdr-pill" data-bb="-2">−${fit.unit === 'lb' ? '10' : '5'}</button>
-        <button type="button" class="fit-hdr-pill" data-bb="-1">−${fit.unit === 'lb' ? '5' : '2.5'}</button>
-        <button type="button" class="fit-cta-btn" data-bb="1">+${fit.unit === 'lb' ? '5' : '2.5'}</button>
-        <button type="button" class="fit-hdr-pill" style="background:rgba(255,255,255,.94);color:#151c36;" data-bb="2">+${fit.unit === 'lb' ? '10' : '5'}</button>
-      </div>`;
-    panel.querySelector('#bb-bar').onclick = () => { fit.barWeightKg = fit.barWeightKg === 20 ? 15 : 20; saveFit(); renderBarbellPanel(panel); };
-    panel.querySelectorAll('[data-bb]').forEach((b) => { b.onclick = () => { fit.barTargetKg = Math.max(fit.barWeightKg, Math.round((fit.barTargetKg + Number(b.dataset.bb) * step) * 2) / 2); window.My27Sound?.play('plate'); saveFit(); renderBarbellPanel(panel); }; });
+    const isLb = fit.unit === 'lb';
+    const stepDisplay = isLb ? 5 : 2.5;
+    const presets = isLb ? [45, 135, 185, 225, 315] : [20, 60, 80, 100, 140];
+
+    // Mount 3D scene wrapper ONCE per Barbell tab visit so plates smoothly slide/bounce without canvas rebuild!
+    if (!panel.querySelector('#fit-barbell-3d')) {
+      panel.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem;">
+          <strong style="font-size:1.02rem;">3D Barbell Plate Loader</strong>
+          <button type="button" class="fit-hdr-pill" id="bb-bar"></button>
+        </div>
+        <div class="fit-barbell-stage">
+          <div class="fit-bar-weight" id="bb-w-val"></div>
+          <div id="fit-barbell-3d" class="fit-barbell-3d" aria-label="Interactive 3D Olympic barbell — drag to rotate"></div>
+          <div class="fit-bb-chips" id="bb-chips"></div>
+          <span class="fit-bb-hint">Drag bar to orbit in 3D</span>
+        </div>
+        <div class="fit-bb-presets" id="bb-presets"></div>
+        <div class="ps-row" style="justify-content:center;gap:.38rem;margin-top:.2rem;">
+          <button type="button" class="fit-hdr-pill" data-bb="-2" id="bb-m2"></button>
+          <button type="button" class="fit-hdr-pill" data-bb="-1" id="bb-m1"></button>
+          <button type="button" class="fit-cta-btn" data-bb="1" id="bb-p1"></button>
+          <button type="button" class="fit-hdr-pill" style="background:rgba(255,255,255,.94);color:#151c36;" data-bb="2" id="bb-p2"></button>
+        </div>`;
+
+      panel.querySelector('#bb-bar').onclick = () => {
+        fit.barWeightKg = fit.barWeightKg === 20 ? 15 : 20;
+        if ((fit.barTargetKg || 20) < fit.barWeightKg) fit.barTargetKg = fit.barWeightKg;
+        window.My27Sound?.play('collar');
+        saveFit();
+        renderBarbellPanel(panel);
+      };
+      panel.querySelectorAll('[data-bb]').forEach((b) => {
+        b.onclick = () => {
+          const mul = Number(b.dataset.bb);
+          const curIsLb = fit.unit === 'lb';
+          const deltaKg = curIsLb ? (mul * 5 / 2.20462) : (mul * 2.5);
+          const minBar = curIsLb ? (fit.barWeightKg <= 15 ? 35 / 2.20462 : 45 / 2.20462) : fit.barWeightKg;
+          fit.barTargetKg = Math.max(minBar, Math.round((fit.barTargetKg + deltaKg) * 100) / 100);
+          window.My27Sound?.play(mul > 0 ? 'plate' : 'collar');
+          saveFit();
+          renderBarbellPanel(panel);
+        };
+      });
+    }
+
+    const barBtn = panel.querySelector('#bb-bar');
+    if (barBtn) barBtn.textContent = `Bar: ${isLb ? (fit.barWeightKg <= 15 ? '35 lb' : '45 lb') : fit.barWeightKg + ' kg'}`;
+    const wVal = panel.querySelector('#bb-w-val');
+    if (wVal) wVal.innerHTML = `${info.target} <span style="font-size:.92rem;opacity:.72;">${info.unit}</span>`;
+    panel.querySelector('#bb-m2').textContent = `−${stepDisplay * 2}`;
+    panel.querySelector('#bb-m1').textContent = `−${stepDisplay}`;
+    panel.querySelector('#bb-p1').textContent = `+${stepDisplay}`;
+    panel.querySelector('#bb-p2').textContent = `+${stepDisplay * 2}`;
+
+    const chips = panel.querySelector('#bb-chips');
+    if (chips) {
+      if (!info.plates.length) {
+        chips.innerHTML = `<span class="fit-bb-chip empty">Empty ${info.bar} ${info.unit} bar</span>`;
+      } else {
+        chips.innerHTML = `<span class="fit-bb-chip lbl">Per side:</span>` +
+          info.plates.map((p) => `<span class="fit-bb-chip" style="--pc:${p.c}">${p.w}</span>`).join('') +
+          (info.rem > 0.05 ? `<span class="fit-bb-chip rem">±${info.rem} ${info.unit} left</span>` : '');
+      }
+    }
+
+    const pre = panel.querySelector('#bb-presets');
+    if (pre) {
+      pre.innerHTML = presets.map((v) => `<button type="button" class="fit-bb-pre ${Math.abs(info.target - v) < 1 ? 'on' : ''}" data-bbp="${v}">${v === presets[0] ? 'Bar' : v}</button>`).join('');
+      pre.querySelectorAll('[data-bbp]').forEach((b) => {
+        b.onclick = () => {
+          const val = Number(b.dataset.bbp);
+          fit.barTargetKg = isLb ? Math.round((val / 2.20462) * 100) / 100 : val;
+          window.My27Sound?.play('plate');
+          saveFit();
+          renderBarbellPanel(panel);
+        };
+      });
+    }
+
+    const stage = panel.querySelector('#fit-barbell-3d');
+    const mountOrUpdate = () => {
+      if (!stage || !stage.isConnected) return;
+      if (!window.Barbell3D) { setTimeout(mountOrUpdate, 60); return; }
+      window.Barbell3D.mount(stage, info);
+      window.Barbell3D.setPlates(info, true);
+    };
+    mountOrUpdate();
   }
 
   function renderAiPanel(panel, stats) {

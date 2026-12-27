@@ -44,17 +44,11 @@ const DIRECT_MAP = {
   'extensor-digitorum': 'forearm_ext',
   'extensor-digiti-minimi': 'forearm_ext',
   'extensor-carpi-ulnaris': 'forearm_ext',
-  'abductor-pollicis-longus': 'forearm_ext',
-  'extensor-pollicis-brevis': 'forearm_ext',
-  'extensor-pollicis-longus': 'forearm_ext',
-  'extensor-indicis': 'forearm_ext',
   'pronator-teres': 'forearm_flex',
   'flexor-carpi-radialis': 'forearm_flex',
   'palmaris-longus': 'forearm_flex',
   'flexor-carpi-ulnaris': 'forearm_flex',
   'flexor-digitorum-superficialis': 'forearm_flex',
-  'flexor-digitorum-profundus': 'forearm_flex',
-  'flexor-pollicis-longus': 'forearm_flex',
   'pronator-quadratus': 'forearm_flex',
   'gluteus-maximus': 'glute_max',
   'gluteus-medius': 'glute_med',
@@ -889,7 +883,7 @@ class Fitness3DEngine {
     const burnHi = new THREE.Color(this.state.burnHiHex || '#fff2b2');
     const focusGrp = this.state.focusGroup;
     const hlSub = this.state.highlightSub;
-    const calm = document.body.dataset.calm === '1';
+    const calm = document.body.dataset.psPerf === 'calm' || document.body.dataset.calm === '1';
 
     if (this.underLight) this.underLight.color.copy(burnCol);
     this.ripples.forEach((rp) => { if (rp.material.uniforms) rp.material.uniforms.uColor.value.copy(burnCol); });
@@ -1120,7 +1114,7 @@ class Fitness3DEngine {
 
     const now = performance.now();
     const t = now * 0.001;
-    const calm = document.body.dataset.calm === '1';
+    const calm = document.body.dataset.psPerf === 'calm' || document.body.dataset.calm === '1';
 
     if (this.sphStart && this.sphEnd && this.tgtStart && this.tgtGoal) {
       const rawT = Math.min(1, (now - this.flyT0) / this.flyDur);

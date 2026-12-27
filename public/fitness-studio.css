@@ -609,7 +609,7 @@ body.fit-toast-top .ps-toast.show { transform: translate(-50%, 0); }
   overflow-y: auto;
   scrollbar-width: none;
   padding-top: 0.62rem;
-  padding-bottom: 0.45rem;
+  padding-bottom: 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
@@ -855,19 +855,86 @@ body.fit-toast-top .ps-toast.show { transform: translate(-50%, 0); }
 .fit-hm-bar { height: 0.42rem; border-radius: 999px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
 .fit-hm-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--fit-burn), var(--fit-burn-hi)); transition: width 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
-/* Barbell Stage */
+/* 3D Olympic Barbell Stage */
 .fit-barbell-stage {
   border-radius: 1.25rem;
-  padding: 1.05rem 0.6rem;
-  background: radial-gradient(ellipse at 50% 60%, var(--fit-burn-soft), transparent 68%), rgba(6, 12, 32, 0.38);
+  padding: 0.72rem 0.55rem 0.78rem;
+  background: radial-gradient(ellipse at 50% 62%, var(--fit-burn-soft), transparent 70%), rgba(6, 12, 32, 0.42);
   border: 1px solid rgba(255, 255, 255, 0.18);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.4rem;
 }
-.fit-barbell-svg { width: 100%; height: auto; max-height: 7.2rem; overflow: visible; }
-.fit-bar-weight { font: 800 2.05rem/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.fit-barbell-3d {
+  width: 100%;
+  height: 12.6rem;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  cursor: grab;
+  position: relative;
+}
+.fit-barbell-3d:active { cursor: grabbing; }
+.fit-bar-weight { font: 800 2.05rem/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
+.fit-bb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.28rem;
+  min-height: 1.35rem;
+}
+.fit-bb-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 760;
+  color: #fff;
+  background: var(--pc, rgba(255, 255, 255, 0.18));
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+.fit-bb-chip[style*="#eef2f6"], .fit-bb-chip[style*="#cbd5e1"], .fit-bb-chip[style*="#eab308"] {
+  color: #141926;
+  text-shadow: none;
+}
+.fit-bb-chip.lbl, .fit-bb-chip.empty {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 600;
+}
+.fit-bb-chip.rem {
+  background: rgba(245, 158, 11, 0.26);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+.fit-bb-hint {
+  font-size: 0.66rem;
+  color: rgba(255, 255, 255, 0.52);
+  letter-spacing: 0.02em;
+}
+.fit-bb-presets {
+  display: flex;
+  justify-content: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  margin-top: 0.22rem;
+}
+.fit-bb-pre {
+  padding: 0.26rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 660;
+  color: rgba(255, 255, 255, 0.8);
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: background 0.16s, color 0.16s;
+}
+.fit-bb-pre:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.fit-bb-pre.on { background: rgba(255, 255, 255, 0.94); color: #151c36; border-color: transparent; }
 
 /* Sub-Muscle Zoom Cards */
 .fit-sub-drawer { display: flex; flex-direction: column; gap: 0.52rem; }
@@ -949,7 +1016,11 @@ body.fit-toast-top .ps-toast.show { transform: translate(-50%, 0); }
   .fit-col-protein .fit-bowl-stack { width: 6.6rem; }
   .fit-right-card { order: 4; overflow: visible; }
   .fit-panel { overflow: visible; }
-  #app[data-pg="fitness"] #year { order: 5; }
+  #app[data-pg="fitness"] #year { order: 5; flex-wrap: wrap; gap: 0.55rem; padding: 0.72rem 0.9rem; overflow: hidden; }
+  #app[data-pg="fitness"] #year .y { display: flex; align-items: baseline; gap: 0.48rem; }
+  #app[data-pg="fitness"] #year .y b { font-size: 1.75rem; }
+  #app[data-pg="fitness"] #year #yr { display: none; }
+  #app[data-pg="fitness"] #year button { margin-left: auto; max-width: 100%; font-size: 0.82rem; padding: 0.48rem 0.88rem; white-space: nowrap; }
   #fit-mode-pill button { padding: 0.42rem 0.82rem; font-size: 0.84rem; }
   .fit-split-select, .fit-panel input, .fit-panel textarea, .fit-panel select { font-size: 16px !important; }
   #fit-weak-callout, #fit-weak-leader { display: none !important; }

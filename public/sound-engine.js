@@ -58,13 +58,14 @@
         sound: Boolean(s.sound),
         soundVol: typeof s.soundVol === 'number' ? s.soundVol : 0.72,
         soundTheme: s.soundTheme || 'glass',
+        haptics: s.haptics !== false,
         music: Boolean(s.music),
         musicVol: typeof s.musicVol === 'number' ? s.musicVol : 0.36,
         ambient: s.ambient || 'off',
         ambientVol: typeof s.ambientVol === 'number' ? s.ambientVol : 0.35,
       };
     } catch {
-      return { sound: false, soundVol: 0.72, soundTheme: 'glass', music: false, musicVol: 0.36, ambient: 'off', ambientVol: 0.35 };
+      return { sound: false, soundVol: 0.72, soundTheme: 'glass', haptics: true, music: false, musicVol: 0.36, ambient: 'off', ambientVol: 0.35 };
     }
   }
   function saveSettingsPatch(patch) {
@@ -78,11 +79,11 @@
   let liveOverride = null;
   const cfg = () => liveOverride || getSettings();
 
-  // Custom Android Haptic Signatures
+  // Custom Android Haptic Signatures (respects Settings -> haptics toggle)
   const Haptics = {
     tap:       () => { try { if (getSettings().haptics !== false) navigator.vibrate?.(8); } catch {} },
-    goal:      () => { try { navigator.vibrate?.([14, 60, 18]); } catch {} },
-    heartbeat: () => { try { navigator.vibrate?.([45, 110, 45, 110, 75]); } catch {} },
+    goal:      () => { try { if (getSettings().haptics !== false) navigator.vibrate?.([14, 60, 18]); } catch {} },
+    heartbeat: () => { try { if (getSettings().haptics !== false) navigator.vibrate?.([45, 110, 45, 110, 75]); } catch {} },
   };
   window.My27Haptics = Haptics;
 
@@ -378,9 +379,17 @@
       case 'bead': tone(sfxBus, 740 * p, 1080 * p, 0.055, 'sine', 0.08); break;
       case 'plate':
         Haptics.tap();
-        tone(sfxBus, 1420, 1280, 0.08, 'triangle', 0.12);
-        tone(sfxBus, 2860, 2600, 0.06, 'sine', 0.05, 0.005);
-        noiseBurst(sfxBus, 0.04, 3400, 6.0, 0.05);
+        // Realistic Olympic bumper/steel plate slide + damped sleeve impact clang
+        tone(sfxBus, 112, 50, 0.11, 'triangle', 0.24);
+        noiseBurst(sfxBus, 0.045, 2100, 3.4, 0.075, 0.0);
+        tone(sfxBus, 860 * p, 845 * p, 0.16, 'sine', 0.095, 0.018);
+        tone(sfxBus, 1340 * p, 1310 * p, 0.12, 'sine', 0.055, 0.022);
+        tone(sfxBus, 2240 * p, 2180 * p, 0.07, 'sine', 0.03, 0.026);
+        break;
+      case 'collar':
+        Haptics.tap();
+        tone(sfxBus, 640 * p, 420 * p, 0.055, 'triangle', 0.13);
+        tone(sfxBus, 1920, 1680, 0.045, 'sine', 0.06, 0.012);
         break;
       case 'set': {
         Haptics.tap();

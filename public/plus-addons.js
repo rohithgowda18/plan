@@ -2452,6 +2452,8 @@ function doPost(e) {
       if (!app || !vr) return;
       app.dataset.pg = 'routine';
       vr.hidden = false;
+      const sayEl = document.getElementById('say');
+      if (sayEl) { sayEl.textContent = 'Daily Routine'; sayEl.className = ''; }
       tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       renderRoutinePage(cfg().autoScrollRoutine);
       window.scrollTo(0, 0);

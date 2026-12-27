@@ -14,19 +14,15 @@
   --grain-svg: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
 }
 
-/* Apply subtle tactile micro-grain + pure-CSS @property specular sweep onto .g cards */
-.g {
-  background-image: var(--grain-svg);
-  background-blend-mode: soft-light;
-}
-.g::after {
+/* Apply subtle pure-CSS @property specular sweep onto CSS-backed .g.no cards (keeps WebGL2 .g:not(.no) pure!) */
+.g.no::after {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: inherit;
   padding: 1.2px;
   pointer-events: none;
-  opacity: 0.0;
+  opacity: 0;
   background: conic-gradient(from var(--spec-angle), transparent 0deg, rgba(255,255,255,0.52) 32deg, transparent 78deg, transparent 180deg, rgba(255,190,120,0.38) 215deg, transparent 265deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
@@ -34,7 +30,7 @@
   mask-composite: exclude;
   transition: opacity 0.35s ease, --spec-angle 0.9s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.g:hover::after {
+.g.no:hover::after {
   opacity: 0.85;
   --spec-angle: 265deg;
 }
@@ -195,10 +191,22 @@ body.is-scrolling-down #fit-mode-pill {
   50% { box-shadow: 0 0 0 10px rgba(220, 28, 28, 0); }
 }
 
+/* Prevent desktop header greeting from overlapping Make-it-mine / pills on Life & My 2027 tabs */
+@media (min-width: 901px) and (max-width: 1500px) {
+  header { gap: 0.45rem !important; }
+  header > div:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  header h1 { font-size: clamp(1.38rem, 1.9vw, 1.95rem) !important; overflow: hidden; text-overflow: ellipsis; }
+  #mk { padding: 0.50rem 0.90rem !important; font-size: 0.86rem !important; }
+  #pls { padding: 0.48rem 0.82rem !important; font-size: 0.84rem !important; }
+  header .pill button, #fit-mode-pill button { padding: 0.46rem 0.72rem !important; font-size: 0.84rem !important; }
+  .hdr-icon-pill .hdr-lbl { display: none; }
+  .hdr-icon-pill { height: 2.35rem; min-width: 2.35rem; padding: 0 0.55rem; }
+}
+
 /* 7. Interactive Try-Before-Buying Demo Sandbox Ribbon (?demo=1) */
 #demo-ribbon {
   position: fixed;
-  bottom: 0.85rem;
+  bottom: 6.8rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 100;
