@@ -397,17 +397,88 @@
   let savedWhenHtml = '';
   let savedSayText = '';
   let lastBowlStage = 0;
+  let coolMode = true;
+  let scrubDayIdx = -1;   // -1 = live today; 0..6 = Mon..Sun scrubber preview
+  let scrubTimer = 0;
 
   function calcFitnessScore(stats) {
     const iso = todayIso();
     const nut = (fit.nutrition && fit.nutrition[iso]) || { protein: 0 };
-    const pGoal = getProteinGoal();
+    const rough = document.body.dataset.rough === '1';
+    const pGoal = Math.max(20, Math.round(getProteinGoal() * (rough ? 0.5 : 1)));
     const splitEx = allEx().filter((e) => (e.split || []).includes(fit.split));
-    const goalSets = Math.max(6, Math.min(18, splitEx.reduce((s, e) => s + getCfg(e).sets, 0)));
-    // Water, Sleep & Steps live strictly on Planner Today; Fitness Score = Training (80%) + Protein (20%)
+    const baseSets = Math.max(6, Math.min(18, splitEx.reduce((s, e) => s + getCfg(e).sets, 0)));
+    const goalSets = rough ? Math.max(2, Math.round(baseSets * 0.5)) : baseSets;
     const setPts = Math.min(1, stats.todaySets / goalSets) * 80;
-    const proPts = Math.min(1, (nut.protein || 0) / Math.max(1, pGoal)) * 20;
+    const proPts = Math.min(1, (nut.protein || 0) / pGoal) * 20;
     return Math.min(100, Math.round(setPts + proPts));
+  }
+
+  function exportFlexCard(stats, score) {
+    const cv = document.createElement('canvas');
+    cv.width = 1080; cv.height = 1920;
+    const ctx = cv.getContext('2d');
+    const bg = ctx.createLinearGradient(0, 0, 0, 1920);
+    if (score >= 85) { bg.addColorStop(0, '#101b38'); bg.addColorStop(0.5, '#3b3c58'); bg.addColorStop(1, '#c9884a'); }
+    else { bg.addColorStop(0, '#070b1a'); bg.addColorStop(0.55, '#122244'); bg.addColorStop(1, '#091126'); }
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 1080, 1920);
+
+    // Subtle ambient glow
+    const rad = ctx.createRadialGradient(540, 880, 80, 540, 880, 620);
+    rad.addColorStop(0, 'rgba(255,106,0,0.28)'); rad.addColorStop(1, 'rgba(255,106,0,0)');
+    ctx.fillStyle = rad; ctx.fillRect(0, 0, 1080, 1920);
+
+    const drawRest = (img) => {
+      // Frosted header brand
+      ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.font = '700 34px system-ui, -apple-system, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('MY 2027 · FITNESS STUDIO', 540, 118);
+      ctx.fillStyle = '#ffffff'; ctx.font = '800 58px system-ui, -apple-system, sans-serif';
+      ctx.fillText(new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }), 540, 192);
+
+      if (img) {
+        const sc = Math.min(920 / img.width, 940 / img.height);
+        const dw = img.width * sc, dh = img.height * sc;
+        ctx.drawImage(img, 540 - dw / 2, 260 + (940 - dh) / 2, dw, dh);
+      }
+
+      // Frosted glass bottom stats card
+      ctx.fillStyle = 'rgba(12,19,44,0.62)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(78, 1270, 924, 430, 54); ctx.fill(); ctx.stroke();
+
+      // Score Ring
+      ctx.beginPath(); ctx.arc(270, 1485, 118, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 22; ctx.stroke();
+      ctx.beginPath(); ctx.arc(270, 1485, 118, -Math.PI / 2, -Math.PI / 2 + (score / 100) * Math.PI * 2);
+      ctx.strokeStyle = '#ff8c2a'; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.font = '800 84px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(String(score), 270, 1514);
+
+      const iso = todayIso(), prot = (fit.nutrition[iso] && fit.nutrition[iso].protein) || 0;
+      ctx.textAlign = 'left';
+      const rows = [[`${stats.streak} days`, 'Current streak'], [`${stats.totalWkSets} sets`, 'This week'], [`${prot} g`, 'Protein today']];
+      rows.forEach(([v, l], i) => {
+        ctx.fillStyle = '#ffffff'; ctx.font = '800 54px system-ui, sans-serif'; ctx.fillText(v, 460, 1405 + i * 105);
+        ctx.fillStyle = 'rgba(255,255,255,0.68)'; ctx.font = '600 28px system-ui, sans-serif'; ctx.fillText(l, 460, 1442 + i * 105);
+      });
+      ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,0.58)'; ctx.font = '600 28px system-ui, sans-serif';
+      ctx.fillText('Built locally · Zero subscriptions', 540, 1815);
+
+      cv.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], `my-2027-flex-${todayIso()}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file], title: 'My 2027 Progress' }); toast('Flex Card shared!'); return; } catch {}
+        }
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        toast('Flex Card PNG saved (1080×1920)!');
+      }, 'image/png');
+    };
+
+    const snap = window.Fitness3D && window.Fitness3D.captureSnapshot ? window.Fitness3D.captureSnapshot() : null;
+    if (snap) { const im = new Image(); im.onload = () => drawRest(im); im.onerror = () => drawRest(null); im.src = snap; }
+    else drawRest(null);
   }
 
   function updateHeaderText(stats) {
@@ -429,15 +500,35 @@
     }
   }
 
+  function computeStatsForDay(dayIdx) {
+    const wkStart = new Date(getWeekStartIso() + 'T12:00:00');
+    wkStart.setDate(wkStart.getDate() + dayIdx);
+    const cutoff = `${wkStart.getFullYear()}-${String(wkStart.getMonth() + 1).padStart(2, '0')}-${String(wkStart.getDate()).padStart(2, '0')}`;
+    const subSets = {}, subLast = {};
+    Object.keys(SUB_META).forEach((s) => { subSets[s] = 0; subLast[s] = 0; });
+    const wk = getWeekStartIso();
+    (fit.logs || []).forEach((lg) => {
+      if (lg.tag === 'W' || lg.date < wk || lg.date > cutoff) return;
+      const ex = getEx(lg.exId); if (!ex) return;
+      (ex.p || []).forEach((sId) => { if (sId in subSets) { subSets[sId] += 1; if (lg.date === cutoff) subLast[sId] = Date.now(); else subLast[sId] = Date.now() - 36 * 3600000; } });
+      (ex.s || []).forEach((sId) => { if (sId in subSets) { subSets[sId] += 0.5; if (lg.date === cutoff) subLast[sId] = Date.now(); } });
+    });
+    return { subSets, subLast };
+  }
+
   function sync3D(stats) {
     if (!window.Fitness3D) return;
     const b = burnObj();
     const isDesktop = window.innerWidth >= 1024;
     const effMode = isDesktop && !activeGroup ? fit.viewMode : 'orbit';
+    const scrub = scrubDayIdx >= 0 ? computeStatsForDay(scrubDayIdx) : null;
     window.Fitness3D.update({
       mode: effMode,
+      coolMode,
       metal: fit.metal, burnHex: b.hex, burnHiHex: b.hi,
-      subSets: stats.subSets, subTargets: SUB_TARGETS, gender: fit.gender, spin: fit.spin,
+      subSets: scrub ? scrub.subSets : stats.subSets,
+      subLastTs: scrub ? scrub.subLast : stats.subLast,
+      subTargets: SUB_TARGETS, gender: fit.gender, spin: fit.spin,
       focusGroup: rightTab === 'detail' ? activeGroup : null,
       highlightSub: rightTab === 'detail' ? activeSub : null,
     });
@@ -584,6 +675,7 @@
         <div id="fit-3d-canvas-wrap"></div>
         <div class="fit-3d-loader" id="fit-3d-loader">Loading 3D anatomy…</div>
         <section class="g" id="fit-dock-bar"></section>
+        <div class="fit-scrub-bar" id="fit-scrub-bar"></div>
       </section>
       <section class="g fit-right-card">
         <nav class="fit-subnav" id="fit-subnav"></nav>
@@ -635,12 +727,47 @@
     const core = getCore();
     const score = calcFitnessScore(stats);
     window.SUN = score / 100;
+    if (score >= 100) window.My27Sound?.triggerSunriseSwell?.();
+    else window.My27Sound?.resetSunriseSwell?.();
 
     updateHeaderText(stats);
     renderScoreAndProtein(stats, score);
     renderDockBar();
+    renderScrubberBar();
     renderRightCard(stats, core);
     sync3D(stats);
+  }
+
+  function renderScrubberBar() {
+    const el = document.getElementById('fit-scrub-bar');
+    if (!el) return;
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const wkStart = new Date(getWeekStartIso() + 'T12:00:00');
+    const logDates = new Set((fit.logs || []).filter((l) => l.tag !== 'W').map((l) => l.date));
+    el.innerHTML = `<button type="button" class="fit-scrub-play" id="fs-play" title="Play Mon→Sun week">${scrubTimer ? '❚❚' : '▶'}</button>` +
+      days.map((d, i) => {
+        const dt = new Date(wkStart); dt.setDate(wkStart.getDate() + i);
+        const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        return `<button type="button" class="fit-scrub-day ${logDates.has(iso) ? 'has' : ''} ${scrubDayIdx === i ? 'active' : ''}" data-sdi="${i}">${d}</button>`;
+      }).join('');
+    el.querySelector('#fs-play').onclick = () => {
+      if (scrubTimer) { clearInterval(scrubTimer); scrubTimer = 0; scrubDayIdx = -1; renderScrubberBar(); sync3D(computeStats()); return; }
+      scrubDayIdx = 0; renderScrubberBar(); sync3D(computeStats());
+      scrubTimer = setInterval(() => {
+        scrubDayIdx++;
+        if (scrubDayIdx > 6) { clearInterval(scrubTimer); scrubTimer = 0; scrubDayIdx = -1; }
+        renderScrubberBar(); sync3D(computeStats());
+      }, 570); // ~4.0 seconds Mon→Sun!
+    };
+    el.querySelectorAll('[data-sdi]').forEach((b) => {
+      b.onclick = () => {
+        clearInterval(scrubTimer); scrubTimer = 0;
+        const i = Number(b.dataset.sdi);
+        scrubDayIdx = scrubDayIdx === i ? -1 : i;
+        window.My27Sound?.play('tick');
+        renderScrubberBar(); sync3D(computeStats());
+      };
+    });
   }
 
   function renderScoreAndProtein(stats, score) {
@@ -667,7 +794,7 @@
             <div class="fit-score-stat"><b>${stats.streak}</b><span>days in a row</span></div>
             <div class="fit-score-stat"><b>${stats.totalWkSets}</b><span>wk sets</span></div>
           </div>
-          <button type="button" class="fit-rough-btn" id="fit-rough-btn">Rough day?</button>
+          <button type="button" class="fit-rough-btn ${document.body.dataset.rough === '1' ? 'is-on' : ''}" id="fit-rough-btn">${document.body.dataset.rough === '1' ? 'Rough day ON' : 'Rough day?'}</button>
         </div>
       </div>
       <div class="fit-col-protein">
@@ -685,8 +812,11 @@
         </section>
       </div>`;
     sc.querySelector('#fit-rough-btn').onclick = () => {
-      toast('Quick reset: 2 sets of Push-ups + 10 min walk keeps your streak alive.');
+      const next = document.body.dataset.rough !== '1';
+      window.My27Commercial?.setRoughDay?.(next);
+      toast(next ? 'Rough day rescue ON: targets halved & twilight calm engaged.' : 'Back to full daily targets!');
       window.My27Sound?.play('bead');
+      renderAllUI();
     };
     sc.querySelector('#fp-inc').onclick = () => {
       const prevStg = proteinStage(prot, pGoal);
@@ -724,6 +854,8 @@
         <button type="button" class="fit-cam-btn ${fit.gender === 'man' ? 'active' : ''}" data-gen="man">M</button>
         <button type="button" class="fit-cam-btn ${fit.gender === 'woman' ? 'active' : ''}" data-gen="woman">W</button>
         <button type="button" class="fit-cam-btn" id="fd-unit">${fit.unit.toUpperCase()}</button>
+        <button type="button" class="fit-cam-btn ${coolMode ? 'active' : ''}" id="fd-cool" title="72h live muscle cooling vs weekly">${coolMode ? '72h' : 'Wk'}</button>
+        <button type="button" class="fit-cam-btn" id="fd-share" title="Export 1080×1920 Flex Card PNG">Share</button>
       </div>`;
 
     bar.querySelectorAll('[data-vmode]').forEach((b) => {
@@ -744,6 +876,8 @@
     bar.querySelectorAll('[data-brn]').forEach((b) => { b.onclick = () => { fit.burn = b.dataset.brn; window.My27Sound?.play('bead'); saveFit(); renderAllUI(); }; });
     bar.querySelectorAll('[data-gen]').forEach((b) => { b.onclick = () => { fit.gender = b.dataset.gen; saveFit(); sync3D(computeStats()); renderDockBar(); }; });
     bar.querySelector('#fd-unit').onclick = () => { fit.unit = fit.unit === 'kg' ? 'lb' : 'kg'; saveFit(); renderAllUI(); };
+    bar.querySelector('#fd-cool').onclick = () => { coolMode = !coolMode; window.My27Sound?.play('tick'); toast(coolMode ? '72-hour live muscle cooling' : 'Weekly set volume glow'); renderAllUI(); };
+    bar.querySelector('#fd-share').onclick = () => { const st = computeStats(); exportFlexCard(st, calcFitnessScore(st)); };
   }
 
   function renderRightCard(stats, core) {

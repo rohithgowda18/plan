@@ -497,6 +497,8 @@ class Fitness3DEngine {
       burnHiHex: '#fff2b2',
       subSets: {},
       subTargets: {},
+      subLastTs: {},
+      coolMode: true,
       focusGroup: null,
       highlightSub: null,
       gender: 'man',
@@ -955,6 +957,29 @@ class Fitness3DEngine {
           if (mat.userData.rimUniform) mat.userData.rimUniform.value.set('#9fd3ff');
           if (mat.userData.rimStrength) mat.userData.rimStrength.value = 0.3;
         }
+      } else if (this.state.coolMode && !this.state.focusGroup && (this.state.subLastTs && this.state.subLastTs[subId] > 0 || pulse > 0.02)) {
+        // 72-Hour Live Muscle Cooling: 0-24h incandescent molten -> 24-48h fading amber -> 48-72h dim copper -> 72h+ gunmetal
+        const lastTs = (this.state.subLastTs && this.state.subLastTs[subId]) || 0;
+        const hrsAgo = lastTs > 0 ? Math.max(0, (now - lastTs) / 3600000) : 999;
+        const heat = hrsAgo < 24 ? 1.0 : hrsAgo < 48 ? (0.72 - ((hrsAgo - 24) / 24) * 0.34) : hrsAgo < 72 ? (0.34 - ((hrsAgo - 48) / 24) * 0.24) : 0.0;
+        if (heat > 0.03 || pulse > 0.02) {
+          const hot = burnCol.clone().lerp(burnHi, heat * 0.16 + pulse * 0.22);
+          mat.color.copy(baseCol).lerp(burnCol.clone().multiplyScalar(0.46), Math.min(0.92, heat * 0.85 + pulse * 0.25));
+          mat.metalness = Math.min(0.58, mp.metalness);
+          mat.roughness = Math.max(0.24, mp.roughness - 0.02);
+          mat.clearcoat = 0.48;
+          mat.emissive.copy(hot);
+          mat.emissiveIntensity = (heat * 1.18) + pulse * 1.1;
+          haloPower = calm ? 0 : (heat * 0.85) + pulse * 0.65;
+          if (mat.userData.rimUniform) mat.userData.rimUniform.value.copy(burnCol);
+          if (mat.userData.rimStrength) mat.userData.rimStrength.value = 0.45 + heat * 0.35;
+        } else {
+          mat.color.copy(baseCol);
+          mat.emissive.setHex(0x000000);
+          mat.emissiveIntensity = 0;
+          if (mat.userData.rimUniform) mat.userData.rimUniform.value.set('#9fd3ff');
+          if (mat.userData.rimStrength) mat.userData.rimStrength.value = 0.44;
+        }
       } else if (sets > 0 || pulse > 0.02) {
         const effRatio = Math.min(1, ratio);
         const hot = burnCol.clone().lerp(burnHi, effRatio * 0.06 + pulse * 0.14);
@@ -983,6 +1008,14 @@ class Fitness3DEngine {
         halos.forEach((h) => { h.visible = show; });
       }
     });
+  }
+
+  captureSnapshot() {
+    if (!this.renderer || !this.scene || !this.camera) return null;
+    try {
+      this.renderer.render(this.scene, this.camera);
+      return this.renderer.domElement.toDataURL('image/png');
+    } catch { return null; }
   }
 
   pulseMuscles(primarySubs = [], secondarySubs = []) {

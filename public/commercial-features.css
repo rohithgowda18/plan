@@ -1,0 +1,286 @@
+/* My 2027 — Commercial OS Features (Header Sound/Focus Pills, Liquid Transitions,
+   Zen Lake Focus Pomodoro, First-Launch Onboarding Wizard, Rough Day Rescue Mode) */
+
+/* 1-Tap Frosted Header Icon Pills (Sound & Focus) */
+.hdr-icon-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.36rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 0.72rem;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(14, 21, 46, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(0.85rem);
+  backdrop-filter: blur(0.85rem);
+  font-size: 0.86rem;
+  font-weight: 660;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.22s, color 0.22s, border-color 0.22s, transform 0.14s;
+}
+.hdr-icon-pill:hover { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.hdr-icon-pill:active { transform: scale(0.94); }
+.hdr-icon-pill.is-on {
+  background: rgba(255, 255, 255, 0.94);
+  color: #151c36;
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 1rem rgba(255, 190, 110, 0.45);
+}
+@media (max-width: 980px) {
+  .hdr-icon-pill .hdr-lbl { display: none; }
+  .hdr-icon-pill { width: 2.5rem; height: 2.5rem; min-width: 2.5rem; padding: 0; }
+}
+
+/* True Liquid View Transitions (280ms subtle scale + opacity glide, WebGL lake uninterrupted) */
+#app.liquid-swap .g,
+#app.liquid-swap #vFitness > *,
+#app.liquid-swap #vRoutine > * {
+  animation: my27LiquidGlide 0.28s cubic-bezier(0.22, 0.95, 0.36, 1) both;
+}
+@keyframes my27LiquidGlide {
+  from { opacity: 0.68; transform: scale(0.985) translateY(6px); }
+  to   { opacity: 1;    transform: scale(1) translateY(0); }
+}
+
+/* Empathetic "Rough Day" Rescue Mode Twilight Wash */
+body[data-rough="1"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  background: radial-gradient(ellipse at 50% 30%, rgba(120, 95, 190, 0.16), rgba(10, 14, 34, 0.36) 75%);
+  transition: opacity 0.45s ease;
+}
+body[data-rough="1"] #real {
+  filter: saturate(0.72) brightness(0.84) contrast(0.94);
+  transition: filter 0.6s ease;
+}
+.fit-rough-btn.is-on {
+  background: rgba(167, 139, 250, 0.32) !important;
+  border-color: rgba(221, 214, 254, 0.72) !important;
+  color: #f5f3ff !important;
+  box-shadow: 0 0 1rem rgba(139, 92, 246, 0.4);
+}
+
+/* Zen Lake Focus Mode Overlay (hides all UI cards + WebGL glass rects via display:none, leaves pure breathing lake) */
+body.zen-focus #app,
+body.zen-focus #fit-timer-pill,
+body.zen-focus #fit-weak-callout,
+body.zen-focus #fit-weak-leader {
+  display: none !important;
+}
+#zen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+  padding: 2rem;
+  background: rgba(6, 10, 24, 0.14);
+  transition: opacity 0.38s ease;
+}
+#zen-overlay[hidden] { display: none !important; }
+.zen-ring-wrap {
+  position: relative;
+  width: min(74vw, 19.5rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 16, 38, 0.38);
+  -webkit-backdrop-filter: blur(1.2rem);
+  backdrop-filter: blur(1.2rem);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.zen-ring-wrap svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.zen-time {
+  font: 700 4.2rem/1 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  letter-spacing: -0.05em;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 28px rgba(0, 0, 0, 0.48);
+}
+.zen-label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 0.35rem;
+}
+.zen-ctrls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.zen-btn {
+  padding: 0.62rem 1.25rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 660;
+  color: #fff;
+  background: rgba(12, 18, 44, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(0.8rem);
+  backdrop-filter: blur(0.8rem);
+  cursor: pointer;
+  transition: background 0.2s, transform 0.14s;
+}
+.zen-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.zen-btn.primary {
+  background: rgba(255, 255, 255, 0.94);
+  color: #151c36;
+  border-color: transparent;
+}
+.zen-btn.active {
+  background: rgba(255, 177, 92, 0.32);
+  border-color: rgba(255, 177, 92, 0.78);
+}
+
+/* First-Launch 30-Second Onboarding Wizard */
+#onb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(4, 8, 22, 0.64);
+  -webkit-backdrop-filter: blur(0.9rem);
+  backdrop-filter: blur(0.9rem);
+}
+#onb-backdrop[hidden] { display: none !important; }
+.onb-card {
+  width: min(100%, 30rem);
+  border-radius: 2rem;
+  padding: 1.6rem 1.5rem 1.4rem;
+  background: linear-gradient(155deg, rgba(24, 34, 68, 0.92), rgba(10, 15, 36, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.onb-dots {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: center;
+}
+.onb-dots i {
+  width: 1.6rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+}
+.onb-dots i.on { background: #ffb32c; }
+.onb-card h2 {
+  margin: 0;
+  font: 700 1.65rem/1.15 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+.onb-card p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.45;
+}
+.onb-input {
+  width: 100%;
+  font-size: 16px !important;
+  padding: 0.78rem 1rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.1) !important;
+  border: 1px solid rgba(255, 255, 255, 0.26) !important;
+  color: #fff !important;
+  outline: none;
+}
+.onb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+.onb-opt {
+  padding: 0.72rem 0.85rem;
+  border-radius: 1rem;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  transition: background 0.18s, border-color 0.18s;
+}
+.onb-opt strong { font-size: 0.9rem; }
+.onb-opt small { font-size: 0.74rem; color: rgba(255, 255, 255, 0.68); }
+.onb-opt.on {
+  background: rgba(255, 106, 0, 0.24);
+  border-color: rgba(255, 179, 44, 0.82);
+}
+.onb-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.2rem;
+}
+
+/* Slim Mon → Sun Weekly Playback Scrubber Bar Under Dual 3D Stage */
+.fit-scrub-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  margin-top: 0.32rem;
+  padding: 0.26rem 0.58rem;
+  border-radius: 999px;
+  background: rgba(10, 16, 38, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(0.6rem);
+  backdrop-filter: blur(0.6rem);
+}
+.fit-scrub-play {
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  color: #151c36;
+  font-size: 0.66rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.fit-scrub-day {
+  padding: 0.16rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 660;
+  color: rgba(255, 255, 255, 0.62);
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s;
+}
+.fit-scrub-day.has { color: rgba(255, 210, 140, 0.95); }
+.fit-scrub-day.active {
+  background: linear-gradient(155deg, var(--fit-burn-hi), var(--fit-burn));
+  color: #fff;
+}
