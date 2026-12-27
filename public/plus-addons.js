@@ -2026,13 +2026,13 @@ function doPost(e) {
             </div>
           </div>
           <div class="st-item">
-            <div class="st-item-txt"><strong>Background tune (Living Music)</strong><small>Studio stereo reverb Rhodes, harp, koto &amp; singing-bowl tunes (0 KB)</small></div>
+            <div class="st-item-txt"><strong>Background music (Real Studio Tracks)</strong><small>Offline bundled piano, lo-fi &amp; ambient tracks — auto-ducks on SFX</small></div>
             <button type="button" role="switch" aria-checked="${Boolean(s.music)}" class="st-switch" id="st-music"></button>
           </div>
           <div class="st-item" style="flex-direction:column;align-items:stretch;gap:.5rem;">
-            <div class="st-item-txt"><strong>Choose tune</strong><small>Tap any mood to play immediately</small></div>
+            <div class="st-item-txt"><strong>Choose music track</strong><small>Auto syncs to your active world</small></div>
             <div class="st-seg" style="flex-wrap:wrap;gap:.3rem;">
-              ${[['auto','Auto'],['alpine','Alpine'],['lofi','Lo-Fi'],['sakura','Sakura'],['aurora','Aurora'],['zen','Zen']].map(([v,l]) => `<button type="button" data-tune="${v}" class="${(s.musicTune || 'auto') === v ? 'active' : ''}" style="flex:1 0 3.6rem;">${l}</button>`).join('')}
+              ${[['auto','Auto'],['alpine','Piano'],['lofi','Lo-Fi'],['sakura','Forest Mist'],['aurora','Valley'],['zen','Meditation']].map(([v,l]) => `<button type="button" data-tune="${v}" class="${(s.musicTune || 'auto') === v ? 'active' : ''}" style="flex:1 0 3.9rem;">${l}</button>`).join('')}
             </div>
           </div>
           <div class="st-item">
@@ -2054,9 +2054,9 @@ function doPost(e) {
             </div>
           </div>
           <div class="st-item">
-            <div class="st-item-txt"><strong>Ambient soundscape</strong><small>2.8s seamless looped buffer (pauses in background)</small></div>
+            <div class="st-item-txt"><strong>Ambient soundscape</strong><small>Real rain on glass, alpine river loop &amp; brown noise</small></div>
             <div class="st-seg">
-              ${[['off','Off'],['rain','Rain'],['wind','Wind'],['brown','Brown']].map(([v,l]) => `<button type="button" data-stg="ambient" data-stv="${v}" class="${(s.ambient || 'off') === v ? 'active' : ''}">${l}</button>`).join('')}
+              ${[['off','Off'],['rain','Rain'],['wind','River'],['brown','Brown']].map(([v,l]) => `<button type="button" data-stg="ambient" data-stv="${v}" class="${(s.ambient || 'off') === v ? 'active' : ''}">${l}</button>`).join('')}
             </div>
           </div>
           <div class="st-item">

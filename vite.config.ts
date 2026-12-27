@@ -11,6 +11,7 @@ export default defineConfig({
         'p27/fit/protein-bowl-1.webp',
         'p27/fit/protein-bowl-2.webp',
         'p27/fit/protein-bowl-3.webp',
+        'audio/*.mp3',
       ],
       manifest: {
         name: 'My 2027',
