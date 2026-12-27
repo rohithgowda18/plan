@@ -34,6 +34,11 @@ export default defineConfig({
             purpose: 'any maskable',
           },
         ],
+        shortcuts: [
+          { name: 'Log Workout', short_name: 'Workout', url: './?go=fitness', icons: [{ src: 'p27/icon-180.png', sizes: '180x180' }] },
+          { name: '+1 Water', short_name: 'Water', url: './?go=water', icons: [{ src: 'p27/icon-180.png', sizes: '180x180' }] },
+          { name: 'Start Focus', short_name: 'Focus', url: './?go=focus', icons: [{ src: 'p27/icon-180.png', sizes: '180x180' }] },
+        ],
       },
     }),
   ],

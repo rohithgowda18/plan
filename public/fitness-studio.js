@@ -316,13 +316,15 @@
     const totalWkSets = Object.values(subDirect).reduce((a, b) => a + b, 0);
     const totalVolKg = (fit.logs || []).reduce((s, l) => s + (l.tag === 'W' ? 0 : (Number(l.w) || 0) * (Number(l.reps) || 0)), 0);
 
-    // Compute streak (consecutive days with >= 1 working set)
+    // Compute streak (consecutive days with >= 1 working set OR protected Rest/Sick/Travel day!)
     let streak = 0;
     const daySet = new Set((fit.logs || []).filter((l) => l.tag !== 'W').map((l) => l.date));
+    const statusMap = fit.dayStatus || {};
     const cur = new Date(); cur.setHours(12, 0, 0, 0);
     for (let i = 0; i < 365; i++) {
       const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
-      if (daySet.has(iso)) streak++;
+      const st = statusMap[iso];
+      if (daySet.has(iso) || st === 'rest' || st === 'sick' || st === 'travel') streak++;
       else if (i > 0) break;
       cur.setDate(cur.getDate() - 1);
     }
@@ -770,10 +772,22 @@
     });
   }
 
+  const epley1RM = (w, reps) => Math.round((Number(w) || 0) * (1 + (Number(reps) || 0) / 30) * 10) / 10;
+  function getPrevAndBest(exId) {
+    const iso = todayIso();
+    const prior = (fit.logs || []).filter((l) => l.exId === exId && l.tag !== 'W' && l.date < iso);
+    const allWorking = (fit.logs || []).filter((l) => l.exId === exId && l.tag !== 'W');
+    const last = prior.sort((a, b) => (b.ts || 0) - (a.ts || 0))[0] || null;
+    const bestPrior = prior.reduce((m, l) => Math.max(m, epley1RM(l.w, l.reps)), 0);
+    const bestToday = allWorking.filter((l) => l.date === iso).reduce((m, l) => Math.max(m, epley1RM(l.w, l.reps)), 0);
+    return { last, bestPrior, bestToday, isNewPr: bestPrior > 0 && bestToday > bestPrior };
+  }
+
   function renderScoreAndProtein(stats, score) {
     const sc = document.getElementById('fit-score');
     if (!sc) return;
     const iso = todayIso();
+    const daySt = (fit.dayStatus && fit.dayStatus[iso]) || 'active';
     fit.nutrition[iso] = fit.nutrition[iso] || { protein: 0 };
     const prot = Number(fit.nutrition[iso].protein || 0);
     const pGoal = getProteinGoal();
@@ -795,6 +809,9 @@
             <div class="fit-score-stat"><b>${stats.totalWkSets}</b><span>wk sets</span></div>
           </div>
           <button type="button" class="fit-rough-btn ${document.body.dataset.rough === '1' ? 'is-on' : ''}" id="fit-rough-btn">${document.body.dataset.rough === '1' ? 'Rough day ON' : 'Rough day?'}</button>
+          <div class="fit-status-strip" aria-label="Streak protection status">
+            ${[['rest','Rest'],['sick','Sick'],['travel','Travel']].map(([k,l]) => `<button type="button" class="fit-st-btn ${daySt === k ? 'on' : ''}" data-dst="${k}" title="Protect streak as ${l}">${l}</button>`).join('')}
+          </div>
         </div>
       </div>
       <div class="fit-col-protein">
@@ -818,6 +835,17 @@
       window.My27Sound?.play('bead');
       renderAllUI();
     };
+    sc.querySelectorAll('[data-dst]').forEach((b) => {
+      b.onclick = () => {
+        fit.dayStatus = fit.dayStatus || {};
+        const k = b.dataset.dst;
+        fit.dayStatus[iso] = fit.dayStatus[iso] === k ? 'active' : k;
+        saveFit();
+        window.My27Sound?.play('bead');
+        toast(fit.dayStatus[iso] === 'active' ? 'Day set to active training' : `Streak protected (${k})`);
+        renderAllUI();
+      };
+    });
     sc.querySelector('#fp-inc').onclick = () => {
       const prevStg = proteinStage(prot, pGoal);
       fit.nutrition[iso].protein = prot + 30;
@@ -996,13 +1024,16 @@
         const readyUp = doneLogs.filter((l) => l.tag !== 'W').length >= c.sets;
         const gId = ex.p && ex.p[0] && SUB_META[ex.p[0]] ? SUB_META[ex.p[0]].group : 'chest';
         const isEditing = openWeightId === ex.id;
+        const pb = getPrevAndBest(ex.id);
+        const est1rm = pb.bestToday || epley1RM(c.w, c.reps);
         return `<div class="fit-ex-card">
           <div class="fit-ex-top">
-            <span class="fit-ex-name" data-eopen="${gId}" data-esub="${(ex.p && ex.p[0]) || ''}">${esc(ex.name)}${readyUp ? `<span class="fit-prog-chip">+${fmtW(stepW())}</span>` : ''}</span>
+            <span class="fit-ex-name" data-eopen="${gId}" data-esub="${(ex.p && ex.p[0]) || ''}">${esc(ex.name)}${pb.isNewPr ? '<span class="fit-pr-badge">PR!</span>' : ''}${readyUp ? `<span class="fit-prog-chip">+${fmtW(stepW())}</span>` : ''}</span>
             ${isEditing
               ? `<span class="fit-wstep"><button type="button" data-wdec="${ex.id}">−</button><span>${fmtW(c.w)}</span><button type="button" data-winc="${ex.id}">+</button></span>`
               : `<button type="button" class="fit-ex-wbtn" data-wedit="${ex.id}" title="Adjust weight">${fmtW(c.w)}</button>`}
           </div>
+          <div class="fit-ex-prev">${pb.last ? `Prev: ${fmtW(pb.last.w)} × ${pb.last.reps}` : `Target: ${c.sets}×${c.reps}`} · 1RM ~${fmtW(est1rm)}</div>
           <div class="fit-set-bubbles">
             ${[...Array(Math.min(4, c.sets))].map((_, i) => {
               const lg = doneLogs[i];
@@ -1087,9 +1118,17 @@
         const ex = getEx(b.dataset.eset), idx = Number(b.dataset.eidx), c = getCfg(ex);
         const existing = fit.logs.filter((l) => l.date === iso && l.exId === ex.id).reverse()[idx];
         if (!existing) {
+          const pbBefore = getPrevAndBest(ex.id);
+          const new1rm = epley1RM(c.w, c.reps);
           fit.logs.unshift({ id: 'lg_' + Date.now() + idx, date: iso, ts: Date.now(), exId: ex.id, name: ex.name, w: c.w, reps: c.reps, tag: 'N' });
           try { navigator.vibrate?.(14); } catch {}
-          window.My27Sound?.play('ignite');
+          if (pbBefore.bestPrior > 0 && new1rm > pbBefore.bestPrior) {
+            window.My27Sound?.play('win');
+            window.My27Haptics?.goal();
+            toast(`NEW PR! ${ex.name} — Est. 1RM ${fmtW(new1rm)}`);
+          } else {
+            window.My27Sound?.play('ignite');
+          }
           window.Fitness3D?.pulseMuscles(ex.p, ex.s);
           startRest(fit.restSec);
         } else {
@@ -1199,7 +1238,10 @@
     }
     panel.innerHTML = `
       <strong style="font-size:.98rem;">Import Strong / Hevy CSV</strong>
-      <label class="fit-hdr-pill" style="cursor:pointer;text-align:center;">Import Workout CSV<input type="file" accept=".csv,.txt" id="fit-csv" hidden></label>
+      <div style="display:flex;gap:.38rem;">
+        <label class="fit-hdr-pill" style="cursor:pointer;text-align:center;flex:1;">Import CSV<input type="file" accept=".csv,.txt" id="fit-csv" hidden></label>
+        <button type="button" class="fit-cta-btn" style="padding:.36rem .85rem;font-size:.78rem;" id="fit-wrap-btn">Wrapped Story</button>
+      </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.5rem;">
         <strong style="font-size:.92rem;">54-Day Lifting Map</strong>
         <span class="fit-hdr-pill">${Math.round(stats.totalVolKg)} kg</span>
@@ -1212,6 +1254,7 @@
       </div>
       <small style="font-size:.66rem;color:rgba(255,255,255,.48);margin-top:.4rem;line-height:1.35;">3D anatomy: BodyParts3D / © DBCLS (CC BY-SA 2.1 JP) via OrganUI Muscles.</small>`;
     panel.querySelector('#fc-name').onchange = (e) => { fit.coach.name = e.target.value.trim(); saveFit(); };
+    panel.querySelector('#fit-wrap-btn').onclick = () => window.exportWrappedCard?.();
     panel.querySelector('#fit-csv').onchange = async (e) => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       let imp = 0;
@@ -1242,6 +1285,27 @@
       }
     });
     window.openFitnessStudio = () => setFitnessMode(true);
+    window.My27FitRefresh = () => { fit = loadFit(); renderAllUI(); };
+    window.My27FitSetStatus = (st) => {
+      fit.dayStatus = fit.dayStatus || {};
+      fit.dayStatus[todayIso()] = st;
+      saveFit(); toast(`Streak protected (${st})`); renderAllUI();
+    };
+    window.My27FitQuickLog = (query, wKg, reps, setsN = 1) => {
+      const q = String(query || '').toLowerCase();
+      const ex = allEx().find((e) => e.name.toLowerCase().includes(q) || q.includes(e.name.toLowerCase().split(' ')[0]));
+      if (!ex) return false;
+      const iso = todayIso();
+      for (let i = 0; i < setsN; i++) {
+        fit.logs.unshift({ id: 'ql_' + Date.now() + '_' + i, date: iso, ts: Date.now() + i, exId: ex.id, name: ex.name, w: wKg, reps, tag: 'N' });
+      }
+      saveFit();
+      window.My27Sound?.play('ignite');
+      window.Fitness3D?.pulseMuscles(ex.p, ex.s);
+      toast(`Logged ${setsN}× ${ex.name} ${fmtW(wKg)} × ${reps}`);
+      if (fitActive) renderAllUI();
+      return true;
+    };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 180));

@@ -1,0 +1,228 @@
+/* My 2027 — True Liquid Glass Micro-Interactions, Ctrl+K Command Palette & Viral Growth UI */
+
+/* 1. Concentric Corner Geometry + Tactile Micro-Grain + @property Specular Edge Sweep */
+@property --spec-angle {
+  syntax: "<angle>";
+  initial-value: 125deg;
+  inherits: false;
+}
+
+:root {
+  --card-outer-r: 1.65rem;
+  --card-inner-pad: 0.92rem;
+  --card-inner-r: max(0.65rem, calc(var(--card-outer-r) - var(--card-inner-pad)));
+  --grain-svg: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+}
+
+/* Apply subtle tactile micro-grain + pure-CSS @property specular sweep onto .g cards */
+.g {
+  background-image: var(--grain-svg);
+  background-blend-mode: soft-light;
+}
+.g::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.2px;
+  pointer-events: none;
+  opacity: 0.0;
+  background: conic-gradient(from var(--spec-angle), transparent 0deg, rgba(255,255,255,0.52) 32deg, transparent 78deg, transparent 180deg, rgba(255,190,120,0.38) 215deg, transparent 265deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  transition: opacity 0.35s ease, --spec-angle 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.g:hover::after {
+  opacity: 0.85;
+  --spec-angle: 265deg;
+}
+.fit-fuel-card .fit-fuel-ctl button,
+.fit-right-card .fit-ex-card {
+  border-radius: var(--card-inner-r);
+}
+
+/* 2. Morphing Scroll Tab Bar (iOS 26 Liquid Glass capsule shrink on scroll down) */
+#tabs, #fit-mode-pill {
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), padding 0.32s ease, opacity 0.28s ease !important;
+}
+body.is-scrolling-down #tabs,
+body.is-scrolling-down #fit-mode-pill {
+  transform: scale(0.86) translateY(-4px);
+  opacity: 0.84;
+}
+@media (max-width: 980px) {
+  body.is-scrolling-down #tabs {
+    transform: translateY(12px) scale(0.88);
+    opacity: 0.88;
+  }
+}
+
+/* 3. Ghost Prev / 1RM / Molten Gold PR Shimmer Badge */
+.fit-ex-prev {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.69rem;
+  color: rgba(255, 255, 255, 0.56);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.02rem;
+}
+.fit-pr-badge {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.06rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #1a1200;
+  background: linear-gradient(110deg, #ffb32c 0%, #fff2b2 50%, #ff8c1a 100%);
+  background-size: 200% 100%;
+  box-shadow: 0 0 0.8rem rgba(255, 190, 60, 0.72);
+  animation: fitPrShimmer 1.6s linear infinite;
+}
+@keyframes fitPrShimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/* 4. Guilt-Free Streak Status Pills (Rest / Sick / Travel) */
+.fit-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.24rem;
+  flex-wrap: wrap;
+}
+.fit-st-btn {
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 660;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: background 0.16s, color 0.16s, border-color 0.16s;
+}
+.fit-st-btn.on {
+  background: rgba(125, 211, 252, 0.28);
+  border-color: rgba(186, 230, 253, 0.76);
+  color: #f0f9ff;
+}
+
+/* 5. Desktop Ctrl+K Glass Command Palette */
+#cmdk-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 13vh 1rem 1rem;
+  background: rgba(4, 8, 22, 0.56);
+  -webkit-backdrop-filter: blur(0.75rem);
+  backdrop-filter: blur(0.75rem);
+}
+#cmdk-backdrop[hidden] { display: none !important; }
+.cmdk-box {
+  width: min(100%, 36rem);
+  border-radius: 1.5rem;
+  overflow: hidden;
+  background: linear-gradient(155deg, rgba(20, 29, 60, 0.92), rgba(9, 14, 32, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+.cmdk-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.95rem 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.cmdk-input-row input {
+  flex: 1;
+  background: transparent !important;
+  border: 0 !important;
+  color: #fff !important;
+  font-size: 1.05rem !important;
+  font-weight: 560;
+  outline: none;
+}
+.cmdk-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  gap: 0.16rem;
+}
+.cmdk-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.62rem 0.85rem;
+  border-radius: 0.9rem;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.88rem;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  transition: background 0.14s;
+}
+.cmdk-item:hover, .cmdk-item.hi {
+  background: rgba(255, 179, 44, 0.2);
+  color: #fff;
+}
+.cmdk-item small {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.56);
+  font-family: ui-monospace, Menlo, monospace;
+}
+
+/* 6. Header Mic Active Pulse */
+#hdr-mic-btn.listening {
+  background: rgba(220, 28, 28, 0.88) !important;
+  color: #fff !important;
+  border-color: rgba(255, 180, 180, 0.85) !important;
+  animation: micPulse 1.1s ease-in-out infinite;
+}
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 28, 28, 0.6); }
+  50% { box-shadow: 0 0 0 10px rgba(220, 28, 28, 0); }
+}
+
+/* 7. Interactive Try-Before-Buying Demo Sandbox Ribbon (?demo=1) */
+#demo-ribbon {
+  position: fixed;
+  bottom: 0.85rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.52rem 0.65rem 0.52rem 1.05rem;
+  border-radius: 999px;
+  background: rgba(12, 18, 44, 0.88);
+  border: 1px solid rgba(255, 179, 44, 0.6);
+  -webkit-backdrop-filter: blur(0.9rem);
+  backdrop-filter: blur(0.9rem);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 650;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+}
+#demo-ribbon a, #demo-ribbon button {
+  padding: 0.34rem 0.85rem;
+  border-radius: 999px;
+  background: linear-gradient(155deg, #ffb32c, #ff6a00);
+  color: #fff;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
