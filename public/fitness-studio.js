@@ -637,6 +637,7 @@
     activeGroup = gId;
     activeSub = subId || Object.keys(GROUPS[gId].subs)[0];
     rightTab = 'detail';
+    window.My27Sound?.play('muscleFocus');
     if (window.Fitness3D) window.Fitness3D.focusGroup(gId, activeSub);
     renderAllUI();
   }
@@ -917,7 +918,7 @@
     bar.querySelectorAll('[data-gen]').forEach((b) => { b.onclick = () => { fit.gender = b.dataset.gen; saveFit(); sync3D(computeStats()); renderDockBar(); }; });
     bar.querySelector('#fd-unit').onclick = () => { fit.unit = fit.unit === 'kg' ? 'lb' : 'kg'; saveFit(); renderAllUI(); };
     bar.querySelector('#fd-cool').onclick = () => { coolMode = !coolMode; window.My27Sound?.play('tick'); toast(coolMode ? '72-hour live muscle cooling' : 'Weekly set volume glow'); renderAllUI(); };
-    bar.querySelector('#fd-share').onclick = () => { const st = computeStats(); exportFlexCard(st, calcFitnessScore(st)); };
+    bar.querySelector('#fd-share').onclick = () => { window.My27Sound?.play('exportSnap'); const st = computeStats(); exportFlexCard(st, calcFitnessScore(st)); };
   }
 
   function renderRightCard(stats, core) {
@@ -1137,7 +1138,7 @@
           fit.logs.unshift({ id: 'lg_' + Date.now() + idx, date: iso, ts: Date.now(), exId: ex.id, name: ex.name, w: c.w, reps: c.reps, tag: 'N' });
           try { navigator.vibrate?.(14); } catch {}
           if (pbBefore.bestPrior > 0 && new1rm > pbBefore.bestPrior) {
-            window.My27Sound?.play('win');
+            window.My27Sound?.play('prFanfare');
             window.My27Haptics?.goal();
             toast(`NEW PR! ${ex.name} — Est. 1RM ${fmtW(new1rm)}`);
           } else {

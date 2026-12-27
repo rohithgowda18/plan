@@ -250,10 +250,13 @@ function doPost(e) {
       sleepLabel: '11:00 PM',
       haptics: true,
       sound: false,
-      soundVol: 0.72,
+      soundVol: 0.88,
       soundTheme: 'glass',   // 'glass' | 'cozy' | 'crisp'
+      music: false,
+      musicVol: 0.72,
+      musicTune: 'auto',     // 'auto' | 'alpine' | 'lofi' | 'sakura' | 'aurora' | 'zen'
       ambient: 'off',        // 'off' | 'rain' | 'wind' | 'brown'
-      ambientVol: 0.35,
+      ambientVol: 0.50,
       pinEnabled: false,
       pinHash: '',
     };
@@ -2023,15 +2026,31 @@ function doPost(e) {
             </div>
           </div>
           <div class="st-item">
-            <div class="st-item-txt"><strong>SFX volume</strong><small id="st-svol-lbl">${Math.round((typeof s.soundVol === 'number' ? s.soundVol : 0.72) * 100)}%</small></div>
+            <div class="st-item-txt"><strong>Background tune (Living Music)</strong><small>Studio stereo reverb Rhodes, harp, koto &amp; singing-bowl tunes (0 KB)</small></div>
+            <button type="button" role="switch" aria-checked="${Boolean(s.music)}" class="st-switch" id="st-music"></button>
+          </div>
+          <div class="st-item" style="flex-direction:column;align-items:stretch;gap:.5rem;">
+            <div class="st-item-txt"><strong>Choose tune</strong><small>Tap any mood to play immediately</small></div>
+            <div class="st-seg" style="flex-wrap:wrap;gap:.3rem;">
+              ${[['auto','Auto'],['alpine','Alpine'],['lofi','Lo-Fi'],['sakura','Sakura'],['aurora','Aurora'],['zen','Zen']].map(([v,l]) => `<button type="button" data-tune="${v}" class="${(s.musicTune || 'auto') === v ? 'active' : ''}" style="flex:1 0 3.6rem;">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="st-item">
+            <div class="st-item-txt"><strong>Tune volume</strong><small id="st-mvol-lbl">${Math.round((typeof s.musicVol === 'number' ? s.musicVol : 0.72) * 100)}%</small></div>
             <div class="st-range-wrap" style="max-width:13rem;">
-              <input type="range" min="0.1" max="1" step="0.05" value="${typeof s.soundVol === 'number' ? s.soundVol : 0.72}" class="st-range" id="st-svol">
+              <input type="range" min="0.1" max="1" step="0.05" value="${typeof s.musicVol === 'number' ? s.musicVol : 0.72}" class="st-range" id="st-mvol">
+            </div>
+          </div>
+          <div class="st-item">
+            <div class="st-item-txt"><strong>SFX volume</strong><small id="st-svol-lbl">${Math.round((typeof s.soundVol === 'number' ? s.soundVol : 0.88) * 100)}%</small></div>
+            <div class="st-range-wrap" style="max-width:13rem;">
+              <input type="range" min="0.1" max="1" step="0.05" value="${typeof s.soundVol === 'number' ? s.soundVol : 0.88}" class="st-range" id="st-svol">
             </div>
           </div>
           <div class="st-item" style="flex-direction:column;align-items:stretch;gap:.55rem;">
             <div class="st-item-txt"><strong>Preview sounds</strong><small>Tap to hear each effect instantly</small></div>
-            <div class="ps-row" style="gap:.38rem;flex-wrap:wrap;">
-              ${[['water','Water'],['check','Check'],['set','Set'],['timer','Bell'],['win','Win']].map(([k,l]) => `<button type="button" class="ps-btn" data-sfxp="${k}" style="flex:1 0 3.2rem;padding:.38rem .6rem;font-size:.78rem;">${l}</button>`).join('')}
+            <div class="ps-row" style="gap:.36rem;flex-wrap:wrap;">
+              ${[['water','Water'],['check','Check'],['plate','Plate'],['set','Set'],['prFanfare','PR!'],['lifeNote','Harp'],['bookOpen','Book'],['bowlStrike','Bowl'],['timer','Bell'],['win','Win']].map(([k,l]) => `<button type="button" class="ps-btn" data-sfxp="${k}" style="flex:1 0 3.4rem;padding:.38rem .55rem;font-size:.78rem;">${l}</button>`).join('')}
             </div>
           </div>
           <div class="st-item">
@@ -2041,9 +2060,9 @@ function doPost(e) {
             </div>
           </div>
           <div class="st-item">
-            <div class="st-item-txt"><strong>Ambient volume</strong><small id="st-avol-lbl">${Math.round((typeof s.ambientVol === 'number' ? s.ambientVol : 0.35) * 100)}%</small></div>
+            <div class="st-item-txt"><strong>Ambient volume</strong><small id="st-avol-lbl">${Math.round((typeof s.ambientVol === 'number' ? s.ambientVol : 0.50) * 100)}%</small></div>
             <div class="st-range-wrap" style="max-width:13rem;">
-              <input type="range" min="0.05" max="1" step="0.05" value="${typeof s.ambientVol === 'number' ? s.ambientVol : 0.35}" class="st-range" id="st-avol">
+              <input type="range" min="0.05" max="1" step="0.05" value="${typeof s.ambientVol === 'number' ? s.ambientVol : 0.50}" class="st-range" id="st-avol">
             </div>
           </div>
           <div class="st-item">
@@ -2165,6 +2184,32 @@ function doPost(e) {
     bindSw('st-autocollapse', 'autoCollapseDone', true);
     bindSw('st-hap', 'haptics', false);
     bindSw('st-snd', 'sound', false, () => { syncUI(false, false); if (s.sound) playChime(); });
+    bindSw('st-music', 'music', false, () => {
+      syncUI(false, false);
+      window.My27Sound?.syncSettings(s);
+    });
+    body.querySelectorAll('[data-tune]').forEach((b) => {
+      b.onclick = () => {
+        s.musicTune = b.dataset.tune;
+        s.music = true;
+        s.sound = true;
+        savePlus();
+        body.querySelectorAll('[data-tune]').forEach((x) => x.classList.toggle('active', x === b));
+        const msw = body.querySelector('#st-music'); if (msw) msw.setAttribute('aria-checked', 'true');
+        const ssw = body.querySelector('#st-snd'); if (ssw) ssw.setAttribute('aria-checked', 'true');
+        window.My27Sound?.previewTune?.(s.musicTune);
+      };
+    });
+    const mvolEl = body.querySelector('#st-mvol');
+    const mvolLbl = body.querySelector('#st-mvol-lbl');
+    if (mvolEl) {
+      mvolEl.oninput = () => {
+        s.musicVol = Number(mvolEl.value);
+        if (mvolLbl) mvolLbl.textContent = `${Math.round(s.musicVol * 100)}%`;
+        window.My27Sound?.syncSettings(s);
+      };
+      mvolEl.onchange = () => syncUI(false, false);
+    }
 
     body.querySelector('#st-chime-test').onclick = () => {
       if (window.My27Sound) window.My27Sound.preview('check');
@@ -2620,7 +2665,7 @@ function doPost(e) {
         hapticTap(chk.checked ? 14 : 8);
         if (chk.checked) {
           const allDone = slots.every((sl) => Boolean(plus.routineChecks[storeKey][sl.id]));
-          playSfx(allDone ? 'win' : 'check');
+          playSfx(allDone ? 'routineDone' : 'check');
           if (sCfg.autoCollapseDone) rtExpanded[id] = false;
           const nextOpen = slots.find((sl) => sl.id !== id && !plus.routineChecks[storeKey][sl.id]);
           if (nextOpen && sCfg.autoCollapseDone) rtExpanded[nextOpen.id] = true;

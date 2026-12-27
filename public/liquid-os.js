@@ -94,7 +94,7 @@
     const wlm = txt.match(/(?:world|theme|look)\s+(night|alpine|sakura|aurora|ocean|desert)/);
     if (wlm) {
       window.LOOK = wlm[1];
-      window.My27Sound?.play('bead');
+      window.My27Sound?.play('worldShift');
       toast(`World switched to ${wlm[1]}`);
       return true;
     }
@@ -156,6 +156,7 @@
     let wrap = document.getElementById('cmdk-backdrop');
     if (!wrap) { wrap = document.createElement('div'); wrap.id = 'cmdk-backdrop'; document.body.appendChild(wrap); }
     wrap.hidden = false;
+    window.My27Sound?.play('cmdk');
     wrap.innerHTML = `<div class="cmdk-box">
       <div class="cmdk-input-row">
         <span style="opacity:.65;font-weight:700;">⌘K</span>
@@ -236,6 +237,7 @@
 
   // ---------- 5. 1-Tap "Wrapped" Story Card Generator (1080×1920 PNG) ----------
   function exportWrappedCard() {
+    window.My27Sound?.play('exportSnap');
     let f = {};
     try { f = JSON.parse(localStorage.getItem(FIT_KEY) || '{}'); } catch {}
     const logs = (f.logs || []).filter((l) => l.tag !== 'W');

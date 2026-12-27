@@ -124,6 +124,7 @@
     el.hidden = !on;
     if (on) {
       window.My27Sound?.unlock();
+      window.My27Sound?.play('bowlStrike');
       renderZen();
     } else {
       clearInterval(zenTimer);
@@ -224,6 +225,7 @@
     const active = Boolean(on);
     document.body.dataset.rough = active ? '1' : '0';
     window.My27Sound?.setTempoScale(active ? 0.78 : 1.0);
+    if (active) window.My27Sound?.play('roughOn');
     return active;
   }
 
