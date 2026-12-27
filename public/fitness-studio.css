@@ -1,0 +1,956 @@
+/* My 2027 — Flagship Fitness Studio (5-Column Symmetrical Liquid-Glass Layout)
+   Uses pure native .g surfaces (<= 11/12 of WebGL2 F3 shader budget) so the live
+   aurora/sunrise alpine lake refracts cleanly through every Fitness card. */
+
+:root {
+  --fit-burn: #ff6a00;
+  --fit-burn-hi: #ffb32c;
+  --fit-burn-core: #fff2b2;
+  --fit-burn-glow: rgba(255, 106, 0, 0.82);
+  --fit-burn-soft: rgba(255, 106, 0, 0.28);
+  --fit-ring-hue: 0deg;
+}
+[data-fit-burn="orange"] { --fit-burn: #ff6a00; --fit-burn-hi: #ffb32c; --fit-burn-core: #fff2b2; --fit-burn-glow: rgba(255, 106, 0, 0.84); --fit-burn-soft: rgba(255, 106, 0, 0.28); --fit-ring-hue: 0deg; }
+[data-fit-burn="red"]    { --fit-burn: #dc1c1c; --fit-burn-hi: #ff5733; --fit-burn-core: #ffd0c2; --fit-burn-glow: rgba(220, 28, 28, 0.82); --fit-burn-soft: rgba(220, 28, 28, 0.28); --fit-ring-hue: -34deg; }
+[data-fit-burn="cyan"]   { --fit-burn: #06b6d4; --fit-burn-hi: #67e8f9; --fit-burn-core: #e0faff; --fit-burn-glow: rgba(6, 182, 212, 0.82);  --fit-burn-soft: rgba(6, 182, 212, 0.26); --fit-ring-hue: 162deg; }
+[data-fit-burn="pink"]   { --fit-burn: #ec4899; --fit-burn-hi: #f472b6; --fit-burn-core: #ffe4f3; --fit-burn-glow: rgba(236, 72, 153, 0.82); --fit-burn-soft: rgba(236, 72, 153, 0.26); --fit-ring-hue: -52deg; }
+[data-fit-burn="violet"] { --fit-burn: #8b5cf6; --fit-burn-hi: #c4b5fd; --fit-burn-core: #f3e8ff; --fit-burn-glow: rgba(139, 92, 246, 0.82); --fit-burn-soft: rgba(139, 92, 246, 0.28); --fit-ring-hue: 225deg; }
+[data-fit-burn="lime"]   { --fit-burn: #22c55e; --fit-burn-hi: #86efac; --fit-burn-core: #e7ffee; --fit-burn-glow: rgba(34, 197, 94, 0.78);  --fit-burn-soft: rgba(34, 197, 94, 0.25); --fit-ring-hue: 98deg; }
+
+/* Native Header Switcher */
+#fit-mode-pill {
+  flex: none;
+  padding: 0.30rem !important;
+  border-radius: 3rem !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.08rem;
+  text-shadow: none;
+}
+#fit-mode-pill button {
+  position: relative;
+  z-index: 1;
+  font-size: 0.96rem;
+  font-weight: 650;
+  padding: 0.56rem 1.08rem;
+  border-radius: 3rem;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: nowrap;
+  transition: background 0.28s, color 0.28s, transform 0.14s;
+}
+#fit-mode-pill button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.95);
+  color: #151c36;
+  box-shadow: 0 0.3rem 1.1rem rgba(2, 8, 30, 0.3);
+}
+#fit-mode-pill button:active { transform: scale(0.95); }
+
+/* Keep #year visible along bottom of Fitness view! */
+#app[data-pg="fitness"] main,
+#app[data-pg="fitness"] #vDay,
+#app[data-pg="fitness"] #vLife,
+#app[data-pg="fitness"] #vRoutine,
+#app[data-pg="fitness"] #tabs,
+#app[data-pg="fitness"] #ed,
+#app[data-pg="fitness"] #mk {
+  display: none !important;
+}
+#app[data-pg="fitness"] {
+  grid-template: 5.0rem minmax(0, 1fr) 4.65rem / minmax(0, 1fr) !important;
+  gap: 0.9rem !important;
+  padding: 1.15rem 1.55rem 1.15rem !important;
+}
+#app[data-pg="fitness"] #year {
+  display: flex !important;
+  grid-column: 1 / -1;
+}
+body.fit-toast-top .ps-toast {
+  bottom: auto !important;
+  top: 5.6rem !important;
+  transform: translate(-50%, -0.8rem);
+}
+body.fit-toast-top .ps-toast.show { transform: translate(-50%, 0); }
+
+/* Spacious 3-Column Flagship Liquid-Glass Grid (Water/Sleep/Steps stay on Planner Today!):
+   Score + Protein Bowl | MASSIVE Dual Front+Back 3D Open Sky | Workout & 11-Group Muscles */
+#vFitness {
+  display: grid;
+  grid-column: 1 / -1;
+  min-height: 0;
+  height: 100%;
+  gap: 1rem;
+  grid-template: minmax(0, 1fr) / 16.0rem minmax(0, 1fr) 23.8rem;
+  align-items: stretch;
+}
+#vFitness[hidden] { display: none !important; }
+
+/* COL 1 — Score Ring + Compact Streak + Progressive 4-Stage Protein Bowl */
+.fit-col-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  min-height: 0;
+  padding: 0.15rem 0 0;
+  text-shadow: 0 1px 14px rgba(4, 10, 34, 0.78);
+}
+.fit-hero-dial {
+  position: relative;
+  width: 12.6rem;
+  height: 12.6rem;
+  margin-top: 0.1rem;
+  flex: none;
+}
+.fit-hero-dial .disc {
+  position: absolute !important;
+  inset: 14.5%;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  pointer-events: none;
+}
+.fit-hero-dial .fr0,
+.fit-hero-dial .fr1,
+.fit-hero-dial .fr2 {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+.fit-hero-dial .fr0 { background-image: url(./p27/ring0.webp); }
+.fit-hero-dial .fr2 { filter: drop-shadow(0 0 1.45rem var(--fit-burn-glow)); }
+.fit-hero-dial .fr1 {
+  background-image: url(./p27/ring1.webp);
+  filter: hue-rotate(var(--fit-ring-hue)) saturate(1.24) brightness(1.06);
+  -webkit-mask-image: conic-gradient(#000 calc(var(--fv, 0) * 3.6deg - 1deg), transparent calc(var(--fv, 0) * 3.6deg + 1.5deg));
+  mask-image: conic-gradient(#000 calc(var(--fv, 0) * 3.6deg - 1deg), transparent calc(var(--fv, 0) * 3.6deg + 1.5deg));
+}
+.fit-hero-dial b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  font: 700 4.25rem/0.9 ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0.1rem 1.8rem rgba(4, 10, 34, 0.65);
+  padding-bottom: 0.3rem;
+}
+.fit-col-protein {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  text-shadow: none;
+}
+.fit-col-protein .fit-fuel-card {
+  width: 100%;
+  flex: 1;
+  padding: 0.85rem 0.95rem !important;
+}
+.fit-col-protein .fit-bowl-stack {
+  width: min(100%, 8.2rem);
+}
+.fit-score-caption {
+  width: 100%;
+  text-align: center;
+  font-size: 0.94rem;
+  line-height: 1.38;
+  font-weight: 600;
+  padding: 0 0.3rem;
+  color: rgba(255, 255, 255, 0.92);
+  margin: 0;
+}
+.fit-score-streak {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+.fit-score-foot {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.05rem;
+}
+.fit-score-stat {
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+}
+.fit-score-stat b {
+  font: 700 2.05rem/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  letter-spacing: -0.03em;
+  color: #fff;
+}
+.fit-score-stat + .fit-score-stat {
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  padding-left: 1.05rem;
+}
+.fit-rough-btn {
+  padding: 0.42rem 0.95rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  transition: background 0.2s, transform 0.14s;
+}
+.fit-rough-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.fit-rough-btn:active { transform: scale(0.95); }
+
+/* COL 2 & COL 4 — Symmetrical Stacked Liquid-Glass Tracker Cards */
+.fit-col-trackers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-height: 0;
+}
+.fit-fuel-card {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 0.92rem 0.98rem 0.92rem !important;
+  border-radius: 1.65rem !important;
+  min-height: 0;
+}
+.fit-fuel-card h2 {
+  font-size: 0.98rem;
+  font-weight: 660;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+}
+.fit-fuel-card h2 span {
+  font-size: 0.82rem;
+  font-weight: 620;
+  color: rgba(255, 255, 255, 0.92);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fit-fuel-art {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0.22rem 0;
+}
+.fit-fuel-art img.water-img {
+  height: 100%;
+  max-height: 9.2rem;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0.7rem 1.0rem rgba(1, 6, 28, 0.48));
+  transition: transform 0.28s cubic-bezier(0.22, 1.4, 0.4, 1);
+}
+.fit-fuel-art img.shoe-img {
+  width: 90%;
+  max-width: 9.2rem;
+  height: auto;
+  max-height: 8.6rem;
+  object-fit: contain;
+  filter: drop-shadow(0 0.75rem 1.05rem rgba(1, 6, 28, 0.55));
+  transition: transform 0.35s cubic-bezier(0.22, 1.4, 0.4, 1);
+}
+.fit-steps-sub {
+  position: absolute;
+  bottom: 0.15rem;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.82);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Progressive 4-Stage Protein Bowl (pixel-identical rim crossfade + spring pop!) */
+.fit-bowl-stack {
+  position: relative;
+  width: min(100%, 8.8rem);
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0.8rem 1.15rem rgba(1, 6, 28, 0.62));
+}
+.fit-bowl-stack img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transform: scale(0.93);
+  transition: opacity 0.38s ease, transform 0.44s cubic-bezier(0.22, 1.4, 0.4, 1);
+  pointer-events: none;
+}
+.fit-bowl-stack img.on {
+  opacity: 1;
+  transform: scale(1);
+}
+.fit-bowl-stack.pop img.on {
+  animation: fitBowlPop 0.42s cubic-bezier(0.22, 1.5, 0.4, 1);
+}
+@keyframes fitBowlPop {
+  0% { transform: scale(0.92); }
+  55% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* Sleep Moon Arc Dial */
+.fit-sleep-dial {
+  position: relative;
+  width: min(100%, 8.6rem);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+.fit-sleep-dial img.moon-img {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  border-radius: 50%;
+  filter: drop-shadow(0 0.45rem 0.9rem rgba(2, 6, 26, 0.65));
+}
+.fit-sleep-dial svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fit-sleep-val {
+  position: absolute;
+  bottom: -0.05rem;
+  font: 700 0.94rem/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Water Pour + Rising Bubble Splash Micro-Animation (400ms) */
+.fit-water-splash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.fit-water-splash .stream {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 4px;
+  height: 66%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.9), rgba(125,211,252,0.55), transparent);
+  animation: fitPourStream 0.42s ease-out forwards;
+}
+.fit-water-splash .bub {
+  position: absolute;
+  bottom: 24%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #fff, rgba(125,211,252,0.45));
+  animation: fitBubbleRise 0.48s ease-out forwards;
+}
+@keyframes fitPourStream {
+  0% { opacity: 0.95; transform: translateX(-50%) scaleY(0.15); transform-origin: top; }
+  45% { opacity: 0.92; transform: translateX(-50%) scaleY(1); }
+  100% { opacity: 0; transform: translateX(-50%) scaleY(0.8) translateY(24%); }
+}
+@keyframes fitBubbleRise {
+  0% { opacity: 0.95; transform: translate(0, 0) scale(0.5); }
+  100% { opacity: 0; transform: translate(var(--bx, 0px), -54px) scale(1.15); }
+}
+
+.fit-fuel-ctl {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: 100%;
+  flex: none;
+}
+.fit-fuel-ctl button {
+  flex: 1;
+  height: 2.35rem;
+  border-radius: 1.5rem;
+  font-weight: 660;
+  font-size: 0.84rem;
+  color: #fff;
+  background: linear-gradient(rgba(255, 255, 255, 0.25), rgba(255, 255, 255, 0.10));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), inset 0 0 0 1px rgba(255, 255, 255, 0.10), 0 0.4rem 1.0rem rgba(2, 8, 34, 0.22);
+  transition: background 0.2s, transform 0.12s;
+  white-space: nowrap;
+}
+.fit-fuel-ctl button:hover {
+  background: linear-gradient(rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.20));
+}
+.fit-fuel-ctl button:active { transform: scale(0.94); }
+.fit-fuel-ctl button.less {
+  flex: 0 0 2.35rem;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+/* COL 3 — Center Open Sky: Dual Front + Back 3D Metallic Figures + Compact Dock + Weak-Point Callout */
+.fit-col-stage {
+  position: relative;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+#fit-3d-canvas-wrap {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+}
+.fit-3d-loader {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: 0.94rem;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 12px rgba(4, 10, 34, 0.75);
+}
+.fit-3d-loader[hidden] { display: none; }
+
+/* Floating subtle back-to-dual button when zoomed into 36 sub-muscles */
+#fit-back-dual {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 6;
+  padding: 0.36rem 0.82rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 680;
+  color: #fff;
+  background: rgba(12, 18, 44, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(0.6rem);
+  backdrop-filter: blur(0.6rem);
+}
+#fit-back-dual[hidden] { display: none !important; }
+
+/* Smart Weak-Point Floating Callout in Muscles mode (.g glass pill + hairline leader) */
+#fit-weak-callout {
+  position: fixed;
+  z-index: 25;
+  padding: 0.42rem 0.88rem !important;
+  border-radius: 999px !important;
+  background: rgba(10, 16, 38, 0.86) !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  -webkit-backdrop-filter: blur(0.8rem);
+  backdrop-filter: blur(0.8rem);
+  font-size: 0.78rem;
+  font-weight: 680;
+  color: #fff;
+  white-space: nowrap;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 1.2rem var(--fit-burn-soft);
+  transition: transform 0.16s, opacity 0.25s;
+}
+#fit-weak-callout:hover { transform: scale(1.05); }
+#fit-weak-callout[hidden] { display: none !important; }
+#fit-weak-callout i.dot {
+  width: 0.52rem;
+  height: 0.52rem;
+  border-radius: 50%;
+  background: var(--fit-burn-hi);
+  box-shadow: 0 0 0.6rem var(--fit-burn-glow);
+}
+#fit-weak-leader {
+  position: fixed;
+  z-index: 24;
+  pointer-events: none;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.65), rgba(255,179,44,0.85));
+  transform-origin: left center;
+}
+#fit-weak-leader[hidden] { display: none !important; }
+
+/* Compact Translucent Pill Dock Tucked Cleanly Under Figure Feet */
+#fit-dock-bar {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  margin-top: -0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.36rem 0.56rem;
+  padding: 0.36rem 0.72rem !important;
+  border-radius: 999px !important;
+  max-width: 100%;
+}
+.fit-dock-grp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+}
+.fit-dock-sep {
+  width: 1px;
+  height: 1.2rem;
+  background: rgba(255, 255, 255, 0.20);
+  flex: none;
+}
+.fit-cam-btn {
+  padding: 0.28rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 660;
+  color: rgba(255, 255, 255, 0.84);
+  transition: background 0.2s, color 0.2s;
+  white-space: nowrap;
+}
+.fit-cam-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.fit-cam-btn.active {
+  background: rgba(255, 255, 255, 0.94);
+  color: #151c36;
+}
+.fit-bead {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.45), inset 0 2px 3px rgba(255, 255, 255, 0.5);
+  transition: transform 0.15s, border-color 0.18s;
+}
+.fit-bead.active { border-color: #fff; transform: scale(1.2); }
+.fit-glow-dot {
+  width: 0.98rem;
+  height: 0.98rem;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  transition: transform 0.15s, border-color 0.18s;
+}
+.fit-glow-dot.active {
+  border-color: #fff;
+  transform: scale(1.24);
+  box-shadow: 0 0 0.7rem var(--bd-glow);
+}
+
+/* Hover Tooltip */
+#fit-hover-tip {
+  position: fixed;
+  z-index: 95;
+  pointer-events: none;
+  padding: 0.36rem 0.78rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 680;
+  color: #fff;
+  background: rgba(12, 18, 44, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  -webkit-backdrop-filter: blur(0.8rem);
+  backdrop-filter: blur(0.8rem);
+  white-space: nowrap;
+  transform: translate(14px, -50%);
+}
+#fit-hover-tip[hidden] { display: none !important; }
+
+/* COL 5 — Ultra-Clean Right Workout & Habits Glass Card */
+.fit-right-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0.92rem 1.05rem 0.92rem !important;
+  border-radius: 1.65rem !important;
+  overflow: hidden;
+}
+.fit-subnav {
+  display: flex;
+  gap: 0.16rem;
+  padding-bottom: 0.56rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+.fit-subnav::-webkit-scrollbar { display: none; }
+.fit-subnav button {
+  flex: 1 0 auto;
+  padding: 0.36rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.79rem;
+  font-weight: 660;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
+}
+.fit-subnav button:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
+.fit-subnav button.active {
+  background: rgba(255, 255, 255, 0.94);
+  color: #151c36;
+}
+.fit-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding-top: 0.62rem;
+  padding-bottom: 0.45rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  -webkit-overflow-scrolling: touch;
+}
+.fit-panel::-webkit-scrollbar { display: none; }
+
+.fit-split-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.22rem;
+}
+.fit-split-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  color: #fff;
+  font: 680 0.96rem/1 -apple-system, system-ui, sans-serif;
+  padding: 0.36rem 1.8rem 0.36rem 0.85rem;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%);
+  background-position: calc(100% - 0.9rem) 52%, calc(100% - 0.62rem) 52%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.fit-split-select option { background: #0f172e; color: #fff; }
+.fit-hdr-pill {
+  font-size: 0.78rem;
+  font-weight: 660;
+  padding: 0.34rem 0.76rem;
+  border-radius: 1.2rem;
+  color: #fff;
+  background: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.10));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 0.25rem 0.8rem rgba(2, 8, 34, 0.2);
+  white-space: nowrap;
+}
+.fit-hdr-pill:hover { background: linear-gradient(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.20)); }
+.fit-cta-btn {
+  padding: 0.54rem 1.0rem;
+  border-radius: 999px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(155deg, var(--fit-burn-hi), var(--fit-burn));
+  box-shadow: 0 0 1.1rem var(--fit-burn-soft), inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  transition: transform 0.14s, filter 0.2s;
+}
+.fit-cta-btn:hover { filter: brightness(1.08); }
+.fit-cta-btn:active { transform: scale(0.95); }
+
+/* Video-1 Minimal Exercise Rows with Rep-Number Set Pills Below Name + Inline Weight Stepper */
+.fit-ex-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+  padding: 0.54rem 0.1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+.fit-ex-card:first-of-type { border-top: 0; }
+.fit-ex-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.fit-ex-name {
+  min-width: 0;
+  flex: 1;
+  font-size: 0.96rem;
+  font-weight: 660;
+  color: #fff;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.fit-ex-wbtn {
+  flex: none;
+  font-size: 0.80rem;
+  font-weight: 650;
+  color: rgba(255, 255, 255, 0.84);
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.fit-ex-wbtn:hover { background: rgba(255, 255, 255, 0.22); }
+.fit-wstep {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.22rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.fit-wstep button {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-weight: 800;
+  line-height: 1;
+}
+.fit-prog-chip {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.38rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: rgba(52, 211, 153, 0.24);
+  color: #a7f3d0;
+}
+.fit-set-bubbles {
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+  flex-wrap: wrap;
+}
+.fit-set-b {
+  min-width: 2.35rem;
+  height: 1.88rem;
+  padding: 0 0.58rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  color: rgba(255, 255, 255, 0.9);
+  transition: transform 0.12s, background 0.22s, box-shadow 0.22s;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fit-set-b:active { transform: scale(0.90); }
+.fit-set-b.done {
+  background: linear-gradient(155deg, var(--fit-burn-hi), var(--fit-burn));
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.45);
+  box-shadow: 0 0 1.05rem var(--fit-burn-glow);
+}
+.fit-set-b.tag-w { border-style: dashed; opacity: 0.85; }
+.fit-set-b.tag-d { border-color: #c4b5fd; }
+.fit-set-b.tag-s { border-color: #7dd3fc; }
+
+/* Embedded Habits Section in Col 5 */
+.fit-hab-sec {
+  margin-top: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+.fit-hab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  font-weight: 680;
+  color: #fff;
+  cursor: pointer;
+}
+.fit-hab-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.84rem;
+  color: rgba(255, 255, 255, 0.9);
+  padding: 0.16rem 0;
+  cursor: pointer;
+}
+.fit-hab-row input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--fit-burn);
+  cursor: pointer;
+}
+.fit-hab-row.done span {
+  text-decoration: line-through;
+  color: rgba(255, 255, 255, 0.52);
+}
+.fit-card-foot {
+  margin-top: 0.35rem;
+  padding-top: 0.38rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+/* Muscle Group Row + Clickable Sub-Muscle Band Chips (all 11 groups / 36 sub-muscles!) */
+.fit-hm-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  padding: 0.40rem 0.56rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.fit-hm-row:hover { background: rgba(255, 255, 255, 0.15); border-color: rgba(255, 255, 255, 0.36); }
+.fit-hm-top {
+  display: grid;
+  grid-template-columns: 6.2rem minmax(0, 1fr) 3.4rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fit-hm-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22rem;
+}
+.fit-sub-chip {
+  font-size: 0.65rem;
+  font-weight: 640;
+  padding: 0.10rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background 0.16s, color 0.16s;
+}
+.fit-sub-chip:hover { background: var(--fit-burn); color: #fff; border-color: transparent; }
+.fit-sub-chip.lit { background: var(--fit-burn-soft); color: #ffe3c2; border-color: rgba(255, 179, 44, 0.55); }
+.fit-hm-bar { height: 0.42rem; border-radius: 999px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.fit-hm-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--fit-burn), var(--fit-burn-hi)); transition: width 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Barbell Stage */
+.fit-barbell-stage {
+  border-radius: 1.25rem;
+  padding: 1.05rem 0.6rem;
+  background: radial-gradient(ellipse at 50% 60%, var(--fit-burn-soft), transparent 68%), rgba(6, 12, 32, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+}
+.fit-barbell-svg { width: 100%; height: auto; max-height: 7.2rem; overflow: visible; }
+.fit-bar-weight { font: 800 2.05rem/1 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+/* Sub-Muscle Zoom Cards */
+.fit-sub-drawer { display: flex; flex-direction: column; gap: 0.52rem; }
+.fit-sub-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.66rem 0.78rem;
+  border-radius: 1.05rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.fit-sub-card.active { border-color: rgba(255, 255, 255, 0.78); background: var(--fit-burn-soft); }
+.fit-rec-badge { font-size: 0.66rem; font-weight: 800; padding: 0.14rem 0.48rem; border-radius: 999px; white-space: nowrap; }
+.fit-rec-fresh  { background: rgba(52, 211, 153, 0.24); color: #a7f3d0; }
+.fit-rec-primed { background: rgba(125, 211, 252, 0.24); color: #bae6fd; }
+.fit-rec-sore   { background: rgba(255, 130, 32, 0.28); color: #fed7aa; }
+.fit-rec-cooked { background: rgba(220, 28, 28, 0.32); color: #fecaca; }
+
+/* Rest Timer Pill */
+.fit-timer-pill {
+  position: fixed; top: 1.55rem; left: 50%; transform: translateX(-50%); z-index: 55;
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.42rem 0.88rem;
+  border-radius: 999px; background: rgba(12, 18, 44, 0.84);
+  -webkit-backdrop-filter: blur(0.85rem); backdrop-filter: blur(0.85rem);
+  border: 1px solid rgba(255, 255, 255, 0.28); box-shadow: 0 0 1.4rem var(--fit-burn-soft);
+  color: #fff; font-size: 0.84rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fit-timer-pill[hidden] { display: none !important; }
+
+/* Coach & Year Map */
+.fit-year-grid { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 0.22rem; }
+.fit-year-grid i { aspect-ratio: 1; border-radius: 0.18rem; background: rgba(255, 255, 255, 0.14); }
+.fit-coach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
+.fit-coach-card {
+  display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.25rem;
+  padding: 0.68rem 0.5rem; border-radius: 1.05rem;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Mobile Responsive (< 1024px) — clean zero-overflow vertical stack:
+   Header -> 3D Body -> Floating Dock -> Score Ring -> Protein Bowl -> Workout & 11-Group Muscles -> Year Bar */
+@media (max-width: 1023px) {
+  .fit-timer-pill { top: auto; bottom: max(1rem, env(safe-area-inset-bottom, 0px)); }
+  .fit-dock-sep { display: none; }
+  #app[data-pg="fitness"] {
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.8rem !important;
+    padding: 0.9rem 0.85rem max(4.6rem, env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #app[data-pg="fitness"] header { order: 0; }
+  #app[data-pg="fitness"] #vFitness {
+    order: 1;
+    display: flex !important;
+    flex-direction: column;
+    gap: 0.78rem;
+    height: auto;
+  }
+  .fit-col-stage { order: 1; height: 22.5rem; width: 100%; }
+  #fit-dock-bar {
+    border-radius: 1.35rem !important;
+    padding: 0.48rem 0.62rem !important;
+    gap: 0.4rem 0.55rem;
+    margin-top: 0;
+  }
+  .fit-col-score { order: 2; flex-direction: column; gap: 0.65rem; padding: 0.15rem 0; }
+  .fit-score-top-mob { display: flex; align-items: center; justify-content: center; gap: 1.15rem; width: 100%; }
+  .fit-hero-dial { width: 7.4rem; height: 7.4rem; margin: 0; }
+  .fit-hero-dial b { font-size: 2.5rem; }
+  .fit-score-caption { display: none; }
+  .fit-score-streak { width: auto; }
+  .fit-score-stat b { font-size: 1.65rem; }
+  .fit-col-protein .fit-fuel-card { height: 13.8rem; }
+  .fit-col-protein .fit-bowl-stack { width: 6.6rem; }
+  .fit-right-card { order: 4; overflow: visible; }
+  .fit-panel { overflow: visible; }
+  #app[data-pg="fitness"] #year { order: 5; }
+  #fit-mode-pill button { padding: 0.42rem 0.82rem; font-size: 0.84rem; }
+  .fit-split-select, .fit-panel input, .fit-panel textarea, .fit-panel select { font-size: 16px !important; }
+  #fit-weak-callout, #fit-weak-leader { display: none !important; }
+}

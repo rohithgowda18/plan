@@ -1,0 +1,1115 @@
+/* My 2027 — Flagship Fitness Studio Controller (5-Column Symmetrical Liquid-Glass Layout)
+   Preserves 100% of existing features (36 sub-muscles, Barbell, Claude AI Trainer, Coach Mode,
+   CSV import, Rest Timer, Sound Engine, localStorage keys, Capacitor Android compatibility). */
+(function () {
+  'use strict';
+
+  const FIT_KEY = 'my_2027_fitness_v2';
+  const PIX = './p27/';
+
+  const esc = (v) =>
+    String(v ?? '').replace(/[&<>"']/g, (ch) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])
+    );
+
+  const todayIso = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const getWeekStartIso = () => {
+    const d = new Date(); d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const getIsoWeekNum = () => {
+    const d = new Date(); d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+    const y0 = new Date(d.getFullYear(), 0, 1);
+    return Math.ceil((((d - y0) / 86400000) + 1) / 7);
+  };
+
+  const SPLITS = ['Arm day', 'Push', 'Pull', 'Legs & Core', 'Full Body', 'Upper', 'Lower'];
+
+  const METALS = [
+    { id: 'obsidian', name: 'Obsidian', grad: 'radial-gradient(circle at 32% 28%,#8494a8,#2d3540 58%,#0d1118)' },
+    { id: 'steel',    name: 'Steel',    grad: 'radial-gradient(circle at 32% 28%,#e2e8f0,#64748b 62%,#334155)' },
+    { id: 'gold',     name: 'Gold',     grad: 'radial-gradient(circle at 32% 28%,#fff3b0,#d99a1b 60%,#784d06)' },
+    { id: 'rose',     name: 'Rose',     grad: 'radial-gradient(circle at 32% 28%,#ffe1e6,#c77c86 60%,#6e3841)' },
+    { id: 'emerald',  name: 'Emerald',  grad: 'radial-gradient(circle at 32% 28%,#a7f3d0,#059669 60%,#064e3b)' },
+    { id: 'pearl',    name: 'Pearl',    grad: 'radial-gradient(circle at 32% 28%,#ffffff,#dfd7c8 62%,#9c9588)' },
+    { id: 'chrome',   name: 'Chrome',   grad: 'radial-gradient(circle at 32% 28%,#ffffff,#9ca3af 55%,#4b5563)' },
+  ];
+
+  // Molten Ember (#ff6a00 -> #ffb32c -> #fff2b2) is the flagship default burn glow!
+  const BURNS = [
+    { id: 'orange', hex: '#ff6a00', hi: '#fff2b2', glow: 'rgba(255,106,0,.85)' },
+    { id: 'red',    hex: '#d91616', hi: '#ff7050', glow: 'rgba(217,22,22,.82)' },
+    { id: 'cyan',   hex: '#06b6d4', hi: '#c7f9ff', glow: 'rgba(6,182,212,.80)' },
+    { id: 'pink',   hex: '#ec4899', hi: '#ffd4eb', glow: 'rgba(236,72,153,.80)' },
+    { id: 'violet', hex: '#8b5cf6', hi: '#e9ddff', glow: 'rgba(139,92,246,.82)' },
+    { id: 'lime',   hex: '#22c55e', hi: '#d6ffe0', glow: 'rgba(34,197,94,.78)' },
+  ];
+
+  const GROUPS = {
+    chest: {
+      name: 'Chest', target: 12, recH: 48,
+      note: 'Tap any band to isolate it live on the 3D pectoral mesh.',
+      subs: {
+        chest_upper: { name: 'Upper Chest (Clavicular)', target: 4, cue: '30° incline bench & low-to-high flyes' },
+        chest_mid:   { name: 'Middle Chest (Sternal)',   target: 5, cue: 'Flat barbell/DB press & pec deck' },
+        chest_lower: { name: 'Lower Chest (Costal)',     target: 3, cue: 'Chest dips & high-to-low cable flyes' },
+      },
+    },
+    shoulders: {
+      name: 'Shoulders', target: 14, recH: 48,
+      note: 'Prioritize side & rear delts — clicking Rear Delt swings to the back.',
+      subs: {
+        delt_front: { name: 'Front Delt (Anterior)', target: 4, cue: 'Overhead press & incline press' },
+        delt_side:  { name: 'Side Delt (Lateral)',   target: 6, cue: 'Cable & DB lateral raises' },
+        delt_rear:  { name: 'Rear Delt (Posterior)', target: 4, cue: 'Face pulls & reverse pec deck' },
+      },
+    },
+    back: {
+      name: 'Back', target: 16, recH: 60,
+      note: 'Pair vertical pulls (width) with rows (thickness) and hinges.',
+      subs: {
+        traps_upper: { name: 'Upper Traps',             target: 3, cue: 'Shrugs & heavy deadlifts' },
+        traps_mid:   { name: 'Mid Traps & Rhomboids',   target: 3, cue: 'Wide rows & scapular retractions' },
+        traps_lower: { name: 'Lower Traps',             target: 2, cue: 'Y-raises & steep face pulls' },
+        teres:       { name: 'Teres Major & Upper Lat', target: 2, cue: 'Wide neutral pulldowns' },
+        lats:        { name: 'Lats (Latissimus Dorsi)', target: 4, cue: 'Pull-ups & iliac rows' },
+        erectors:    { name: 'Lower Back (Erectors)',   target: 2, cue: 'Deadlifts, RDLs & extensions' },
+      },
+    },
+    biceps: {
+      name: 'Biceps', target: 10, recH: 48,
+      note: 'Behind-torso curls stretch long head; preacher hits short head.',
+      subs: {
+        bicep_long:  { name: 'Long Head (Outer Peak)', target: 4, cue: 'Incline DB & behind-back curls' },
+        bicep_short: { name: 'Short Head (Inner)',     target: 3, cue: 'Preacher & wide barbell curls' },
+        brachialis:  { name: 'Brachialis',             target: 3, cue: 'Hammer curls' },
+      },
+    },
+    triceps: {
+      name: 'Triceps', target: 10, recH: 48,
+      note: 'Overhead extensions stretch the long head; pushdowns hit lateral & medial.',
+      subs: {
+        tricep_long: { name: 'Long Head (Mass)',    target: 4, cue: 'Overhead cable/DB extensions' },
+        tricep_lat:  { name: 'Lateral Head (Sweep)', target: 4, cue: 'Rope pushdowns & skull crushers' },
+        tricep_med:  { name: 'Medial Head (Lock)',  target: 2, cue: 'Reverse pushdowns & dips' },
+      },
+    },
+    forearms: {
+      name: 'Forearms', target: 6, recH: 36,
+      note: 'Heavy pulls plus targeted wrist curls & reverse curls.',
+      subs: {
+        forearm_flex: { name: 'Flexors (Inner)',   target: 3, cue: 'Wrist curls & heavy holds' },
+        forearm_ext:  { name: 'Extensors (Outer)', target: 3, cue: 'Reverse curls & extensions' },
+      },
+    },
+    core: {
+      name: 'Core & Abs', target: 8, recH: 36,
+      note: 'Top-down flexion for upper, pelvic curl for lower, bracing for obliques.',
+      subs: {
+        serratus:  { name: 'Serratus Anterior', target: 2, cue: 'Ab wheel rollouts' },
+        abs_upper: { name: 'Upper Abs',         target: 2, cue: 'Cable crunches' },
+        abs_lower: { name: 'Lower Abs',         target: 2, cue: 'Hanging leg raises' },
+        obliques:  { name: 'Obliques',          target: 2, cue: 'Russian twists & Pallof presses' },
+      },
+    },
+    quads: {
+      name: 'Quads', target: 14, recH: 72,
+      note: 'Deep flexion builds VMO & sweep; extensions isolate rectus femoris.',
+      subs: {
+        quad_rectus: { name: 'Rectus Femoris (Center)', target: 3, cue: 'Leg extensions' },
+        quad_lat:    { name: 'Vastus Lateralis (Sweep)', target: 5, cue: 'Back squats & leg press' },
+        quad_vmo:    { name: 'VMO (Teardrop)',          target: 4, cue: 'Heel-elevated & split squats' },
+        adductors:   { name: 'Adductors (Inner)',       target: 2, cue: 'Wide squats & adductors' },
+      },
+    },
+    glutes: {
+      name: 'Glutes', target: 10, recH: 60,
+      note: 'Hip thrusts grow glute max; abductions carve glute medius.',
+      subs: {
+        glute_max: { name: 'Gluteus Maximus',        target: 6, cue: 'Hip thrusts & deep squats' },
+        glute_med: { name: 'Gluteus Medius (Upper)', target: 4, cue: 'Abductions & Bulgarian splits' },
+      },
+    },
+    hamstrings: {
+      name: 'Hamstrings', target: 10, recH: 72,
+      note: 'Pair hip hinges (RDLs) with knee flexion (curls).',
+      subs: {
+        ham_outer: { name: 'Biceps Femoris (Outer)', target: 5, cue: 'RDLs & lying curls' },
+        ham_inner: { name: 'Semitendinosus (Inner)', target: 5, cue: 'Seated leg curls' },
+      },
+    },
+    calves: {
+      name: 'Calves', target: 8, recH: 48,
+      note: 'Straight-knee hits gastrocnemius; tapping Tibialis swings to the shin.',
+      subs: {
+        calf_gastro_out: { name: 'Gastrocnemius (Outer)', target: 3, cue: 'Standing calf raises' },
+        calf_gastro_in:  { name: 'Gastrocnemius (Inner)', target: 3, cue: 'Standing/donkey raises' },
+        soleus:          { name: 'Soleus',                target: 2, cue: 'Seated calf raises' },
+        calf_front:      { name: 'Tibialis (Shin)',       target: 0, cue: 'Wall tibialis raises' },
+      },
+    },
+  };
+
+  const SUB_META = {};
+  const SUB_TARGETS = {};
+  Object.entries(GROUPS).forEach(([gId, g]) => {
+    Object.entries(g.subs).forEach(([sId, s]) => {
+      SUB_META[sId] = { ...s, group: gId };
+      SUB_TARGETS[sId] = s.target || 3;
+    });
+  });
+
+  const DEFAULT_EXERCISES = [
+    { id: 'incline_curl',  name: 'Barbell curl',       split: ['Arm day', 'Full Body', 'Pull'],   w: 27.5, reps: 12, sets: 3, p: ['bicep_long', 'bicep_short'], s: ['forearm_flex'] },
+    { id: 'skull_crusher', name: 'Skull crusher',      split: ['Arm day', 'Push'],                w: 25,   reps: 12, sets: 3, p: ['tricep_lat', 'tricep_long'], s: ['tricep_med'] },
+    { id: 'hammer_curl',   name: 'Hammer curl',        split: ['Arm day', 'Pull'],                w: 12.5, reps: 12, sets: 3, p: ['brachialis', 'forearm_ext'], s: ['bicep_long', 'forearm_flex'] },
+    { id: 'rope_pushdown', name: 'Rope pushdown',      split: ['Arm day', 'Push'],                w: 25,   reps: 15, sets: 3, p: ['tricep_lat', 'tricep_med'],  s: ['tricep_long'] },
+    { id: 'oh_tri_ext',    name: 'Overhead tricep',    split: ['Arm day', 'Push'],                w: 22.5, reps: 12, sets: 3, p: ['tricep_long'],               s: ['tricep_med', 'tricep_lat'] },
+    { id: 'ohp',           name: 'Overhead press',     split: ['Full Body', 'Push', 'Upper'],     w: 40,   reps: 8,  sets: 3, p: ['delt_front', 'tricep_lat'],  s: ['delt_side', 'traps_upper', 'chest_upper'] },
+    { id: 'incline_bench', name: 'Incline bench',      split: ['Push', 'Upper', 'Full Body'],     w: 50,   reps: 8,  sets: 3, p: ['chest_upper'],               s: ['chest_mid', 'delt_front', 'tricep_lat'] },
+    { id: 'flat_bench',    name: 'Bench press',        split: ['Full Body', 'Push', 'Upper'],     w: 65,   reps: 8,  sets: 3, p: ['chest_mid'],                 s: ['chest_upper', 'chest_lower', 'delt_front', 'tricep_lat'] },
+    { id: 'cable_fly_hi',  name: 'High-to-low fly',    split: ['Push'],                           w: 15,   reps: 12, sets: 3, p: ['chest_lower'],               s: ['chest_mid'] },
+    { id: 'lat_raise',     name: 'Lateral raise',      split: ['Push', 'Upper'],                  w: 10,   reps: 15, sets: 3, p: ['delt_side'],                 s: ['traps_upper'] },
+    { id: 'weighted_dips', name: 'Chest dips',         split: ['Push'],                           w: 10,   reps: 10, sets: 3, p: ['chest_lower', 'tricep_med'], s: ['chest_mid', 'delt_front'] },
+    { id: 'bb_row',        name: 'Barbell row',        split: ['Full Body', 'Pull', 'Upper'],     w: 55,   reps: 8,  sets: 3, p: ['traps_mid', 'lats'],         s: ['delt_rear', 'erectors', 'bicep_long', 'forearm_flex'] },
+    { id: 'pullup',        name: 'Lat pulldown',       split: ['Pull', 'Upper'],                  w: 55,   reps: 10, sets: 3, p: ['lats', 'teres'],             s: ['bicep_short', 'brachialis', 'traps_lower', 'forearm_flex'] },
+    { id: 'face_pull',     name: 'Face pull',          split: ['Pull'],                           w: 20,   reps: 15, sets: 3, p: ['delt_rear', 'traps_lower'],  s: ['traps_mid'] },
+    { id: 'bb_shrug',      name: 'Barbell shrug',      split: ['Pull'],                           w: 70,   reps: 12, sets: 3, p: ['traps_upper'],               s: ['forearm_flex'] },
+    { id: 'squat',         name: 'Squat',              split: ['Full Body', 'Legs & Core', 'Lower'], w: 80, reps: 8,  sets: 3, p: ['quad_lat', 'quad_vmo', 'glute_max'], s: ['quad_rectus', 'adductors', 'erectors'] },
+    { id: 'rdl',           name: 'Romanian deadlift',  split: ['Legs & Core', 'Lower'],           w: 70,   reps: 10, sets: 3, p: ['ham_outer', 'ham_inner', 'glute_max'], s: ['erectors', 'forearm_flex'] },
+    { id: 'deadlift',      name: 'Deadlift',           split: ['Lower'],                          w: 100,  reps: 5,  sets: 3, p: ['erectors', 'glute_max', 'ham_outer'], s: ['traps_upper', 'lats', 'quad_lat', 'forearm_flex'] },
+    { id: 'leg_ext',       name: 'Leg extension',      split: ['Legs & Core', 'Lower'],           w: 45,   reps: 12, sets: 3, p: ['quad_rectus', 'quad_vmo'],   s: [] },
+    { id: 'seated_curl',   name: 'Seated leg curl',    split: ['Legs & Core', 'Lower'],           w: 40,   reps: 12, sets: 3, p: ['ham_inner', 'ham_outer'],    s: [] },
+    { id: 'hip_thrust',    name: 'Hip thrust',         split: ['Legs & Core', 'Lower'],           w: 80,   reps: 10, sets: 3, p: ['glute_max', 'glute_med'],    s: ['ham_outer'] },
+    { id: 'cable_crunch',  name: 'Cable crunch',       split: ['Full Body', 'Legs & Core'],       w: 27.5, reps: 15, sets: 3, p: ['abs_upper'],                 s: ['serratus'] },
+    { id: 'leg_raise',     name: 'Hanging leg raise',  split: ['Legs & Core'],                    w: 0,    reps: 12, sets: 3, p: ['abs_lower'],                 s: ['abs_upper', 'forearm_flex'] },
+    { id: 'calf_stand',    name: 'Standing calf raise',split: ['Full Body', 'Legs & Core', 'Lower'], w: 60, reps: 12, sets: 3, p: ['calf_gastro_in', 'calf_gastro_out'], s: ['soleus'] },
+    { id: 'russian_twist', name: 'Russian twist',      split: ['Full Body', 'Legs & Core'],       w: 5,    reps: 24, sets: 2, p: ['obliques'],                  s: ['abs_upper'] },
+  ];
+
+  const PLATES_KG = [
+    { w: 25, c: '#dc2626', h: 98, t: 15 }, { w: 20, c: '#2563eb', h: 98, t: 13 },
+    { w: 15, c: '#eab308', h: 88, t: 12 }, { w: 10, c: '#16a34a', h: 76, t: 10 },
+    { w: 5,  c: '#f8fafc', h: 58, t: 9  }, { w: 2.5, c: '#334155', h: 46, t: 7 }, { w: 1.25, c: '#cbd5e1', h: 36, t: 6 },
+  ];
+  const PLATES_LB = [
+    { w: 45, c: '#2563eb', h: 98, t: 15 }, { w: 35, c: '#eab308', h: 88, t: 13 },
+    { w: 25, c: '#16a34a', h: 76, t: 12 }, { w: 10, c: '#f8fafc', h: 58, t: 9 },
+    { w: 5,  c: '#dc2626', h: 46, t: 8  }, { w: 2.5, c: '#cbd5e1', h: 36, t: 6 },
+  ];
+
+  function defaultFit() {
+    return {
+      gender: 'man', metal: 'obsidian', burn: 'orange', unit: 'kg', split: 'Arm day',
+      viewMode: typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'dual' : 'orbit',
+      spin: false, barWeightKg: 20, barTargetKg: 60, restSec: 90, habitsOpen: true,
+      customExercises: [], overrides: {}, logs: [], nutrition: {},
+      coach: { name: '', clients: [{ id: 'c1', name: 'Arjun', sets: 14, adhere: 92 }, { id: 'c2', name: 'Maya', sets: 11, adhere: 84 }] },
+    };
+  }
+  function loadFit() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(FIT_KEY) || '{}');
+      const d = defaultFit();
+      const merged = Object.assign(d, saved, { coach: Object.assign(d.coach, saved.coach || {}) });
+      if (!merged.burn) merged.burn = 'orange';
+      return merged;
+    } catch { return defaultFit(); }
+  }
+  let fit = loadFit();
+  const saveFit = () => { try { localStorage.setItem(FIT_KEY, JSON.stringify(fit)); } catch {} };
+
+  const allEx = () => DEFAULT_EXERCISES.concat(fit.customExercises || []);
+  const getEx = (id) => allEx().find((e) => e.id === id);
+  const getCfg = (ex) => Object.assign({ w: ex.w, reps: ex.reps, sets: ex.sets }, (fit.overrides && fit.overrides[ex.id]) || {});
+  const fmtW = (kg) => (fit.unit === 'lb' ? `${Math.round(kg * 2.20462)} lb` : `${Number(kg).toFixed(kg % 1 ? 1 : 0)} kg`);
+  const stepW = () => (fit.unit === 'lb' ? 2.26796 : 2.5);
+  const burnObj = () => BURNS.find((b) => b.id === fit.burn) || BURNS[0];
+
+  const toast = (msg) => {
+    let el = document.getElementById('ps-toast');
+    if (!el) { el = document.createElement('div'); el.id = 'ps-toast'; el.className = 'ps-toast'; document.body.appendChild(el); }
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2100);
+  };
+
+  // Core Planner localStorage sync (Water, Sleep, Steps/Move, Habits)
+  function coreKey() {
+    if (localStorage.getItem('my2027-web')) return 'my2027-web';
+    return Object.keys(localStorage).find((x) => /^my2027-\d+$/.test(x)) || 'my2027-web';
+  }
+  function getCore() {
+    try {
+      const k = coreKey();
+      const S = JSON.parse(localStorage.getItem(k) || '{}');
+      const iso = todayIso();
+      const day = (S.days && S.days[iso]) || { h: {}, t: [0,0,0], x: ['','',''], v: {} };
+      const v = day.v || {};
+      const goal = S.goal || {};
+      const habits = (S.plan && Array.isArray(S.plan.habits)) ? S.plan.habits.filter((x) => x && x.trim()) : ['Creatine', 'Stretch 10 minutes', 'No phone in bed'];
+      return {
+        k, S, iso, day, v, habits,
+        water: Number(v.water || 0), waterGoal: Number(goal.water || 8),
+        sleep: v.sleep != null ? Number(v.sleep) : 7.5, sleepGoal: Number(goal.sleep || 8),
+        steps: v.steps != null ? Number(v.steps) : (v.move ? 8000 : 0), stepsGoal: Number(goal.steps || 8000),
+      };
+    } catch {
+      return {
+        k: 'my2027-web', S: {}, iso: todayIso(), day: { h: {}, v: {} }, v: {},
+        habits: ['Creatine', 'Stretch 10 minutes', 'No phone in bed'],
+        water: 0, waterGoal: 8, sleep: 7.5, sleepGoal: 8, steps: 0, stepsGoal: 8000,
+      };
+    }
+  }
+  function mutateCore(fn) {
+    try {
+      const c = getCore();
+      c.S.days = c.S.days || {};
+      c.S.days[c.iso] = c.S.days[c.iso] || { h: {}, t: [0,0,0], x: ['','',''], v: {} };
+      c.S.days[c.iso].v = c.S.days[c.iso].v || {};
+      c.S.days[c.iso].h = c.S.days[c.iso].h || {};
+      fn(c.S.days[c.iso], c.S);
+      localStorage.setItem(c.k, JSON.stringify(c.S));
+    } catch {}
+  }
+  function getProteinGoal() {
+    try { const p = JSON.parse(localStorage.getItem('my_2027_plus_v2') || '{}'); return Number(p.settings && p.settings.proteinGoal) || 160; }
+    catch { return 160; }
+  }
+  function proteinStage(g, goal) {
+    if (g <= 0) return 0;
+    if (g >= goal || g >= 140) return 3;
+    if (g >= 90) return 2;
+    return 1;
+  }
+
+  function computeStats() {
+    const wk = getWeekStartIso();
+    const subSets = {}, subDirect = {}, subLast = {}, grpSets = {};
+    Object.keys(SUB_META).forEach((s) => { subSets[s] = 0; subDirect[s] = 0; subLast[s] = 0; });
+    Object.keys(GROUPS).forEach((g) => { grpSets[g] = 0; });
+    (fit.logs || []).forEach((lg) => {
+      if (lg.tag === 'W') return;
+      const ex = getEx(lg.exId); if (!ex) return;
+      const inWk = lg.date >= wk;
+      (ex.p || []).forEach((sId) => {
+        if (sId in subSets) {
+          if (inWk) { subSets[sId] += 1; subDirect[sId] += 1; grpSets[SUB_META[sId].group] += 1; }
+          if ((lg.ts || 0) > subLast[sId]) subLast[sId] = lg.ts || 0;
+        }
+      });
+      (ex.s || []).forEach((sId) => {
+        if (sId in subSets) {
+          if (inWk) { subSets[sId] += 0.5; grpSets[SUB_META[sId].group] += 0.5; }
+          if ((lg.ts || 0) > subLast[sId]) subLast[sId] = lg.ts || 0;
+        }
+      });
+    });
+    const todaySets = (fit.logs || []).filter((l) => l.date === todayIso() && l.tag !== 'W').length;
+    const totalWkSets = Object.values(subDirect).reduce((a, b) => a + b, 0);
+    const totalVolKg = (fit.logs || []).reduce((s, l) => s + (l.tag === 'W' ? 0 : (Number(l.w) || 0) * (Number(l.reps) || 0)), 0);
+
+    // Compute streak (consecutive days with >= 1 working set)
+    let streak = 0;
+    const daySet = new Set((fit.logs || []).filter((l) => l.tag !== 'W').map((l) => l.date));
+    const cur = new Date(); cur.setHours(12, 0, 0, 0);
+    for (let i = 0; i < 365; i++) {
+      const iso = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
+      if (daySet.has(iso)) streak++;
+      else if (i > 0) break;
+      cur.setDate(cur.getDate() - 1);
+    }
+
+    // Weakest major muscle group (ratio of weekly sets / target)
+    let weakId = 'quads', weakRatio = 999;
+    Object.entries(GROUPS).forEach(([gId, g]) => {
+      const r = (grpSets[gId] || 0) / Math.max(1, g.target);
+      if (r < weakRatio) { weakRatio = r; weakId = gId; }
+    });
+    return { subSets, subDirect, subLast, grpSets, todaySets, totalWkSets, totalVolKg, streak, weakId };
+  }
+
+  function recInfo(lastTs, recH) {
+    if (!lastTs) return { label: 'Fresh', cls: 'fit-rec-fresh' };
+    const hrs = (Date.now() - lastTs) / 3600000;
+    if (hrs < recH * 0.35) return { label: 'Fatigued', cls: 'fit-rec-cooked' };
+    if (hrs < recH * 0.75) return { label: 'Recovering', cls: 'fit-rec-sore' };
+    if (hrs < recH * 1.1) return { label: 'Primed', cls: 'fit-rec-primed' };
+    return { label: 'Fresh', cls: 'fit-rec-fresh' };
+  }
+
+  let timerId = 0, timerLeft = 0;
+  function startRest(sec) {
+    clearInterval(timerId);
+    timerLeft = sec || fit.restSec || 90;
+    let pill = document.getElementById('fit-timer-pill');
+    if (!pill) { pill = document.createElement('div'); pill.id = 'fit-timer-pill'; pill.className = 'fit-timer-pill'; document.body.appendChild(pill); }
+    const draw = () => {
+      pill.hidden = false;
+      pill.innerHTML = `<span>Rest ${Math.floor(timerLeft/60)}:${String(timerLeft%60).padStart(2,'0')}</span><button type="button" class="fit-hdr-pill" style="padding:.16rem .5rem;font-size:.74rem;" id="ft-add">+30s</button><button type="button" class="fit-hdr-pill" style="padding:.16rem .5rem;font-size:.74rem;" id="ft-skip">Skip</button>`;
+      pill.querySelector('#ft-add').onclick = () => { timerLeft += 30; draw(); };
+      pill.querySelector('#ft-skip').onclick = () => { clearInterval(timerId); pill.hidden = true; };
+    };
+    draw();
+    timerId = setInterval(() => {
+      if (--timerLeft <= 0) { clearInterval(timerId); pill.hidden = true; try { navigator.vibrate?.([40,40,40]); } catch {} window.My27Sound?.play('timer'); toast('Rest done — next set!'); }
+      else draw();
+    }, 1000);
+  }
+
+  function calcPlates(targetKg, barKg, unit) {
+    const isLb = unit === 'lb';
+    const target = isLb ? Math.round(targetKg * 2.20462) : targetKg;
+    const bar = isLb ? (barKg <= 15 ? 35 : 45) : barKg;
+    let rem = Math.max(0, (target - bar) / 2);
+    const out = [];
+    for (const pl of (isLb ? PLATES_LB : PLATES_KG)) {
+      while (rem + 1e-4 >= pl.w) { out.push(pl); rem -= pl.w; }
+    }
+    return { target, bar, unit: isLb ? 'lb' : 'kg', plates: out, rem: Math.round(rem * 100) / 100 };
+  }
+  function buildBarbellSvg(info) {
+    let xR = 256, xL = 184;
+    const plates = info.plates.map((p) => {
+      const y = 60 - p.h / 2;
+      const fg = p.c === '#f8fafc' || p.c === '#eab308' || p.c === '#cbd5e1' ? '#111' : '#fff';
+      const r = `<rect x="${xR}" y="${y}" width="${p.t}" height="${p.h}" rx="3.5" fill="${p.c}" stroke="rgba(255,255,255,.35)" stroke-width=".9"/><text x="${xR+p.t/2}" y="63" text-anchor="middle" font-size="7.2" font-weight="800" fill="${fg}">${p.w}</text>`;
+      const l = `<rect x="${xL-p.t}" y="${y}" width="${p.t}" height="${p.h}" rx="3.5" fill="${p.c}" stroke="rgba(255,255,255,.35)" stroke-width=".9"/><text x="${xL-p.t/2}" y="63" text-anchor="middle" font-size="7.2" font-weight="800" fill="${fg}">${p.w}</text>`;
+      xR += p.t + 2.2; xL -= p.t + 2.2;
+      return r + l;
+    }).join('');
+    return `<svg class="fit-barbell-svg" viewBox="0 0 440 120"><defs><linearGradient id="fitBarMetal" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f1f5f9"/><stop offset=".5" stop-color="#64748b"/><stop offset="1" stop-color="#e2e8f0"/></linearGradient></defs><rect x="8" y="54" width="424" height="12" rx="6" fill="url(#fitBarMetal)"/><rect x="184" y="45" width="9" height="30" rx="2" fill="#cbd5e1"/><rect x="247" y="45" width="9" height="30" rx="2" fill="#cbd5e1"/>${plates}</svg>`;
+  }
+
+  let fitActive = false;
+  let rightTab = 'workout';
+  let activeGroup = null;
+  let activeSub = null;
+  let openWeightId = null;
+  let prevSun = null;
+  let savedWhenHtml = '';
+  let savedSayText = '';
+  let lastBowlStage = 0;
+
+  function calcFitnessScore(stats) {
+    const iso = todayIso();
+    const nut = (fit.nutrition && fit.nutrition[iso]) || { protein: 0 };
+    const pGoal = getProteinGoal();
+    const splitEx = allEx().filter((e) => (e.split || []).includes(fit.split));
+    const goalSets = Math.max(6, Math.min(18, splitEx.reduce((s, e) => s + getCfg(e).sets, 0)));
+    // Water, Sleep & Steps live strictly on Planner Today; Fitness Score = Training (80%) + Protein (20%)
+    const setPts = Math.min(1, stats.todaySets / goalSets) * 80;
+    const proPts = Math.min(1, (nut.protein || 0) / Math.max(1, pGoal)) * 20;
+    return Math.min(100, Math.round(setPts + proPts));
+  }
+
+  function updateHeaderText(stats) {
+    if (!fitActive) return;
+    const whenEl = document.getElementById('when');
+    const sayEl = document.getElementById('say');
+    const dStr = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    if (whenEl) whenEl.innerHTML = `${esc(dStr)} <b>Week ${getIsoWeekNum()}</b>`;
+    if (sayEl) {
+      if (rightTab === 'muscles' || rightTab === 'detail') {
+        const wName = (GROUPS[stats.weakId] && GROUPS[stats.weakId].name) || 'Quads';
+        sayEl.textContent = `${stats.totalWkSets} sets. ${wName} next.`;
+      } else {
+        const splitEx = allEx().filter((e) => (e.split || []).includes(fit.split));
+        const total = splitEx.reduce((s, e) => s + getCfg(e).sets, 0);
+        const left = Math.max(0, total - stats.todaySets);
+        sayEl.textContent = left ? `${fit.split}. ${left} sets left.` : 'Everything done.';
+      }
+    }
+  }
+
+  function sync3D(stats) {
+    if (!window.Fitness3D) return;
+    const b = burnObj();
+    const isDesktop = window.innerWidth >= 1024;
+    const effMode = isDesktop && !activeGroup ? fit.viewMode : 'orbit';
+    window.Fitness3D.update({
+      mode: effMode,
+      metal: fit.metal, burnHex: b.hex, burnHiHex: b.hi,
+      subSets: stats.subSets, subTargets: SUB_TARGETS, gender: fit.gender, spin: fit.spin,
+      focusGroup: rightTab === 'detail' ? activeGroup : null,
+      highlightSub: rightTab === 'detail' ? activeSub : null,
+    });
+    const backBtn = document.getElementById('fit-back-dual');
+    if (backBtn) backBtn.hidden = !(rightTab === 'detail' && isDesktop);
+    positionWeakCallout(stats);
+  }
+
+  function positionWeakCallout(stats) {
+    const pill = document.getElementById('fit-weak-callout');
+    const line = document.getElementById('fit-weak-leader');
+    if (!pill || !line) return;
+    const show = fitActive && rightTab === 'muscles' && window.innerWidth >= 1024 && window.Fitness3D && window.Fitness3D.loaded;
+    if (!show) { pill.hidden = true; line.hidden = true; return; }
+    const gId = stats.weakId;
+    const g = GROUPS[gId];
+    const pt = window.Fitness3D.getGroupScreenPos(gId);
+    if (!pt || !g) { pill.hidden = true; line.hidden = true; return; }
+    const v = Math.round((stats.grpSets[gId] || 0) * 10) / 10;
+    pill.innerHTML = `<i class="dot"></i><span>${esc(g.name)} · ${v} of ${g.target} sets</span>`;
+    const stage = document.querySelector('.fit-col-stage');
+    const sr = stage ? stage.getBoundingClientRect() : { left: 260, right: window.innerWidth - 360, top: 80, bottom: window.innerHeight - 100 };
+    const midX = (sr.left + sr.right) * 0.5;
+    const pillW = 166;
+    const px = midX - pillW * 0.5;
+    const py = sr.top + 8;
+    pill.style.left = Math.max(sr.left + 8, Math.min(sr.right - pillW - 8, px)) + 'px';
+    pill.style.top = py + 'px';
+    pill.hidden = false;
+    pill.onclick = () => openMuscleDetail(gId);
+
+    const lx1 = parseFloat(pill.style.left) + pillW * 0.5;
+    const ly1 = py + 32;
+    const lx2 = pt.x;
+    const ly2 = pt.y;
+    const len = Math.hypot(lx2 - lx1, ly2 - ly1);
+    const ang = Math.atan2(ly2 - ly1, lx2 - lx1) * 180 / Math.PI;
+    line.style.left = lx1 + 'px';
+    line.style.top = ly1 + 'px';
+    line.style.width = len + 'px';
+    line.style.transform = `rotate(${ang}deg)`;
+    line.hidden = false;
+  }
+
+  function triggerWaterSplash(card) {
+    if (!card) return;
+    const art = card.querySelector('.fit-fuel-art');
+    if (!art) return;
+    const old = art.querySelector('.fit-water-splash');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'fit-water-splash';
+    wrap.innerHTML = `<i class="stream"></i>` + [-14, -6, 2, 10, 18].map((bx, i) => `<i class="bub" style="left:calc(50% + ${bx * 0.4}px);width:${5 + (i%3)*2}px;height:${5 + (i%3)*2}px;--bx:${bx}px;animation-delay:${i * 0.04}s;"></i>`).join('');
+    art.appendChild(wrap);
+    setTimeout(() => wrap.remove(), 500);
+  }
+
+  function ensureDom() {
+    const app = document.getElementById('app');
+    if (!app) return null;
+    let vf = document.getElementById('vFitness');
+    if (!vf) {
+      vf = document.createElement('div');
+      vf.id = 'vFitness';
+      vf.hidden = true;
+      const vLife = document.getElementById('vLife');
+      if (vLife && vLife.nextSibling) app.insertBefore(vf, vLife.nextSibling);
+      else app.appendChild(vf);
+    }
+    if (!document.getElementById('fit-hover-tip')) {
+      const tip = document.createElement('div'); tip.id = 'fit-hover-tip'; tip.hidden = true; document.body.appendChild(tip);
+    }
+    if (!document.getElementById('fit-weak-leader')) {
+      const ln = document.createElement('div'); ln.id = 'fit-weak-leader'; ln.hidden = true; document.body.appendChild(ln);
+    }
+    if (!document.getElementById('fit-weak-callout')) {
+      const wc = document.createElement('button'); wc.id = 'fit-weak-callout'; wc.type = 'button'; wc.className = 'g'; wc.hidden = true; document.body.appendChild(wc);
+    }
+    return vf;
+  }
+
+  function injectModePill() {
+    const header = document.querySelector('header');
+    if (!header || header.querySelector('#fit-mode-pill')) return;
+    const pill = document.createElement('div');
+    pill.id = 'fit-mode-pill';
+    pill.className = 'g pill';
+    pill.innerHTML = `<button type="button" data-fmode="planner" aria-pressed="true">Planner</button><button type="button" data-fmode="fitness" aria-pressed="false">Fitness</button>`;
+    const pls = header.querySelector('#pls');
+    if (pls) header.insertBefore(pill, pls); else header.appendChild(pill);
+    pill.querySelectorAll('button').forEach((b) => { b.onclick = () => setFitnessMode(b.dataset.fmode === 'fitness'); });
+  }
+
+  function setFitnessMode(on) {
+    fitActive = Boolean(on);
+    const app = document.getElementById('app');
+    const vf = ensureDom();
+    if (!app || !vf) return;
+    document.body.classList.toggle('fit-toast-top', fitActive);
+    document.querySelectorAll('#fit-mode-pill button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.fmode === 'fitness') === fitActive)));
+    if (fitActive) {
+      prevSun = typeof window.SUN === 'number' ? window.SUN : 0;
+      const wEl = document.getElementById('when'), sEl = document.getElementById('say');
+      if (wEl) savedWhenHtml = wEl.innerHTML;
+      if (sEl) savedSayText = sEl.textContent;
+      app.dataset.prevPg = app.dataset.pg || 'day';
+      app.dataset.pg = 'fitness';
+      vf.hidden = false;
+      buildStageOnce(vf);
+      renderAllUI();
+      window.scrollTo(0, 0);
+    } else {
+      vf.hidden = true;
+      document.getElementById('fit-hover-tip').hidden = true;
+      const wc = document.getElementById('fit-weak-callout'); if (wc) wc.hidden = true;
+      const wl = document.getElementById('fit-weak-leader'); if (wl) wl.hidden = true;
+      if (prevSun != null) { window.SUN = prevSun; prevSun = null; }
+      const wEl = document.getElementById('when'), sEl = document.getElementById('say');
+      if (wEl && savedWhenHtml) wEl.innerHTML = savedWhenHtml;
+      if (sEl && savedSayText) sEl.textContent = savedSayText;
+      app.dataset.pg = app.dataset.prevPg || 'day';
+    }
+  }
+
+  function openMuscleDetail(gId, subId) {
+    if (!GROUPS[gId]) return;
+    activeGroup = gId;
+    activeSub = subId || Object.keys(GROUPS[gId].subs)[0];
+    rightTab = 'detail';
+    if (window.Fitness3D) window.Fitness3D.focusGroup(gId, activeSub);
+    renderAllUI();
+  }
+
+  function buildStageOnce(vf) {
+    if (vf.dataset.mounted === '1') {
+      if (window.Fitness3D) window.Fitness3D.resize();
+      return;
+    }
+    vf.dataset.mounted = '1';
+    vf.innerHTML = `
+      <aside class="fit-col-score" id="fit-score"></aside>
+      <section class="fit-col-stage">
+        <button type="button" id="fit-back-dual" hidden>← Back to Front/Back</button>
+        <div id="fit-3d-canvas-wrap"></div>
+        <div class="fit-3d-loader" id="fit-3d-loader">Loading 3D anatomy…</div>
+        <section class="g" id="fit-dock-bar"></section>
+      </section>
+      <section class="g fit-right-card">
+        <nav class="fit-subnav" id="fit-subnav"></nav>
+        <div class="fit-panel" id="fit-panel"></div>
+      </section>`;
+
+    vf.querySelector('#fit-back-dual').onclick = () => {
+      activeGroup = null; activeSub = null; rightTab = 'workout'; fit.viewMode = 'dual'; saveFit();
+      if (window.Fitness3D) window.Fitness3D.focusGroup(null);
+      renderAllUI();
+    };
+
+    const mountWhenReady = () => {
+      if (!window.Fitness3D) { setTimeout(mountWhenReady, 60); return; }
+      const stats = computeStats();
+      const b = burnObj();
+      window.Fitness3D.mount(vf.querySelector('#fit-3d-canvas-wrap'), {
+        onReady: () => {
+          const ld = vf.querySelector('#fit-3d-loader'); if (ld) ld.hidden = true;
+          sync3D(computeStats());
+          setTimeout(() => positionWeakCallout(computeStats()), 240);
+        },
+        onHover: (subId, gId, x, y) => {
+          const tip = document.getElementById('fit-hover-tip'); if (!tip) return;
+          if (!subId || !SUB_META[subId]) { tip.hidden = true; return; }
+          const st = computeStats();
+          tip.hidden = false;
+          tip.style.left = x + 'px';
+          tip.style.top = y + 'px';
+          tip.textContent = `${SUB_META[subId].name} · ${(st.subSets[subId] || 0).toFixed(1).replace(/\.0$/, '')} sets`;
+        },
+        onPick: (gId, subId) => openMuscleDetail(gId, subId),
+      });
+      window.Fitness3D.update({
+        mode: window.innerWidth >= 1024 ? fit.viewMode : 'orbit',
+        metal: fit.metal, burnHex: b.hex, burnHiHex: b.hi,
+        subSets: stats.subSets, subTargets: SUB_TARGETS, gender: fit.gender,
+      });
+    };
+    mountWhenReady();
+  }
+
+  function renderAllUI() {
+    const vf = document.getElementById('vFitness');
+    if (!vf || !fitActive) return;
+    vf.setAttribute('data-fit-burn', fit.burn);
+    const wc = document.getElementById('fit-weak-callout'); if (wc) wc.setAttribute('data-fit-burn', fit.burn);
+    const stats = computeStats();
+    const core = getCore();
+    const score = calcFitnessScore(stats);
+    window.SUN = score / 100;
+
+    updateHeaderText(stats);
+    renderScoreAndProtein(stats, score);
+    renderDockBar();
+    renderRightCard(stats, core);
+    sync3D(stats);
+  }
+
+  function renderScoreAndProtein(stats, score) {
+    const sc = document.getElementById('fit-score');
+    if (!sc) return;
+    const iso = todayIso();
+    fit.nutrition[iso] = fit.nutrition[iso] || { protein: 0 };
+    const prot = Number(fit.nutrition[iso].protein || 0);
+    const pGoal = getProteinGoal();
+    const stg = proteinStage(prot, pGoal);
+    const popped = stg > lastBowlStage;
+    lastBowlStage = stg;
+
+    sc.innerHTML = `
+      <div class="fit-score-top-mob">
+        <div class="fit-hero-dial" style="--fv:${score}">
+          <i class="g disc"></i>
+          <i class="fr0"></i>
+          <span class="fr2"><i class="fr1"></i></span>
+          <b>${score}</b>
+        </div>
+        <div class="fit-score-streak">
+          <div class="fit-score-foot">
+            <div class="fit-score-stat"><b>${stats.streak}</b><span>days in a row</span></div>
+            <div class="fit-score-stat"><b>${stats.totalWkSets}</b><span>wk sets</span></div>
+          </div>
+          <button type="button" class="fit-rough-btn" id="fit-rough-btn">Rough day?</button>
+        </div>
+      </div>
+      <div class="fit-col-protein">
+        <section class="g fit-fuel-card" id="fit-card-protein">
+          <h2>Protein<span>${prot} of ${pGoal} g</span></h2>
+          <div class="fit-fuel-art">
+            <div class="fit-bowl-stack ${popped ? 'pop' : ''}">
+              ${[0,1,2,3].map((i) => `<img src="${PIX}fit/protein-bowl-${i}.webp" class="${stg === i ? 'on' : ''}" alt="Protein bowl stage ${i}">`).join('')}
+            </div>
+          </div>
+          <div class="fit-fuel-ctl">
+            <button type="button" class="less" id="fp-dec" aria-label="Remove protein">−</button>
+            <button type="button" id="fp-inc">+ 30 g</button>
+          </div>
+        </section>
+      </div>`;
+    sc.querySelector('#fit-rough-btn').onclick = () => {
+      toast('Quick reset: 2 sets of Push-ups + 10 min walk keeps your streak alive.');
+      window.My27Sound?.play('bead');
+    };
+    sc.querySelector('#fp-inc').onclick = () => {
+      const prevStg = proteinStage(prot, pGoal);
+      fit.nutrition[iso].protein = prot + 30;
+      const nextStg = proteinStage(fit.nutrition[iso].protein, pGoal);
+      window.My27Sound?.play(nextStg > prevStg ? 'proteinStage' : 'protein');
+      saveFit(); renderAllUI();
+    };
+    sc.querySelector('#fp-dec').onclick = () => {
+      fit.nutrition[iso].protein = Math.max(0, prot - 10);
+      window.My27Sound?.play('uncheck');
+      saveFit(); renderAllUI();
+    };
+  }
+
+  function renderDockBar() {
+    const bar = document.getElementById('fit-dock-bar');
+    if (!bar) return;
+    bar.innerHTML = `
+      <div class="fit-dock-grp">
+        <button type="button" class="fit-cam-btn ${fit.viewMode === 'dual' && !activeGroup ? 'active' : ''}" data-vmode="dual">Dual</button>
+        <button type="button" class="fit-cam-btn ${fit.viewMode === 'orbit' || activeGroup ? 'active' : ''}" data-vmode="orbit">360°</button>
+        <button type="button" class="fit-cam-btn ${fit.spin ? 'active' : ''}" id="fd-spin">Spin</button>
+      </div>
+      <span class="fit-dock-sep" aria-hidden="true"></span>
+      <div class="fit-dock-grp" aria-label="Body metal finish">
+        ${METALS.map((m) => `<button type="button" class="fit-bead ${fit.metal === m.id ? 'active' : ''}" data-met="${m.id}" style="background:${m.grad}" title="${m.name}" aria-label="${m.name}"></button>`).join('')}
+      </div>
+      <span class="fit-dock-sep" aria-hidden="true"></span>
+      <div class="fit-dock-grp" aria-label="Burn glow color">
+        ${BURNS.map((b) => `<button type="button" class="fit-glow-dot ${fit.burn === b.id ? 'active' : ''}" data-brn="${b.id}" style="background:${b.hex};--bd-glow:${b.glow}" title="${b.id}" aria-label="${b.id} glow"></button>`).join('')}
+      </div>
+      <span class="fit-dock-sep" aria-hidden="true"></span>
+      <div class="fit-dock-grp">
+        <button type="button" class="fit-cam-btn ${fit.gender === 'man' ? 'active' : ''}" data-gen="man">M</button>
+        <button type="button" class="fit-cam-btn ${fit.gender === 'woman' ? 'active' : ''}" data-gen="woman">W</button>
+        <button type="button" class="fit-cam-btn" id="fd-unit">${fit.unit.toUpperCase()}</button>
+      </div>`;
+
+    bar.querySelectorAll('[data-vmode]').forEach((b) => {
+      b.onclick = () => {
+        fit.viewMode = b.dataset.vmode;
+        if (fit.viewMode === 'dual') { fit.spin = false; activeGroup = null; activeSub = null; if (rightTab === 'detail') rightTab = 'workout'; }
+        saveFit();
+        if (window.Fitness3D) { window.Fitness3D.focusGroup(null); window.Fitness3D.setMode(fit.viewMode); }
+        renderAllUI();
+      };
+    });
+    bar.querySelector('#fd-spin').onclick = () => {
+      fit.spin = !fit.spin;
+      if (fit.spin) fit.viewMode = 'orbit';
+      saveFit(); sync3D(computeStats()); renderDockBar();
+    };
+    bar.querySelectorAll('[data-met]').forEach((b) => { b.onclick = () => { fit.metal = b.dataset.met; window.My27Sound?.play('bead'); saveFit(); sync3D(computeStats()); renderDockBar(); }; });
+    bar.querySelectorAll('[data-brn]').forEach((b) => { b.onclick = () => { fit.burn = b.dataset.brn; window.My27Sound?.play('bead'); saveFit(); renderAllUI(); }; });
+    bar.querySelectorAll('[data-gen]').forEach((b) => { b.onclick = () => { fit.gender = b.dataset.gen; saveFit(); sync3D(computeStats()); renderDockBar(); }; });
+    bar.querySelector('#fd-unit').onclick = () => { fit.unit = fit.unit === 'kg' ? 'lb' : 'kg'; saveFit(); renderAllUI(); };
+  }
+
+  function renderRightCard(stats, core) {
+    stats = stats || computeStats();
+    core = core || getCore();
+    const nav = document.getElementById('fit-subnav');
+    const panel = document.getElementById('fit-panel');
+    if (!nav || !panel) return;
+
+    const tabs = [['workout','Workout'],['muscles','Muscles'],['barbell','Barbell'],['ai','AI'],['more','Coach']];
+    nav.innerHTML = tabs.map(([id,l]) => `<button type="button" class="${rightTab === id ? 'active' : ''}" data-frt="${id}">${l}</button>`).join('');
+    nav.querySelectorAll('[data-frt]').forEach((b) => {
+      b.onclick = () => {
+        rightTab = b.dataset.frt;
+        activeGroup = null; activeSub = null;
+        if (window.Fitness3D) window.Fitness3D.focusGroup(null);
+        renderAllUI();
+      };
+    });
+
+    if (rightTab === 'detail' && activeGroup) renderDetailPanel(panel, stats);
+    else if (rightTab === 'workout') renderWorkoutPanel(panel, core);
+    else if (rightTab === 'muscles') renderMusclesPanel(panel, stats);
+    else if (rightTab === 'barbell') renderBarbellPanel(panel);
+    else if (rightTab === 'ai') renderAiPanel(panel, stats);
+    else renderCoachPanel(panel, stats);
+  }
+
+  function renderDetailPanel(panel, stats) {
+    const g = GROUPS[activeGroup]; if (!g) return;
+    const sObj = g.subs[activeSub] || Object.values(g.subs)[0];
+    const gSets = Math.round((stats.grpSets[activeGroup] || 0) * 10) / 10;
+    const matchingEx = allEx().filter((ex) => (ex.p || []).includes(activeSub) || (ex.s || []).includes(activeSub));
+
+    panel.innerHTML = `<div class="fit-sub-drawer">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;">
+        <div>
+          <strong style="font-size:1.1rem;">${esc(g.name)}</strong>
+          <div class="ps-sub">${gSets} / ${g.target} sets this week</div>
+        </div>
+        <button type="button" class="fit-hdr-pill" id="fd-back">← Muscles</button>
+      </div>
+      <p class="ps-sub" style="margin:0;">${esc(g.note)}</p>
+      ${Object.entries(g.subs).map(([sId, sub]) => {
+        const sets = Math.round((stats.subSets[sId] || 0) * 10) / 10;
+        const dir = stats.subDirect[sId] || 0;
+        const ind = Math.max(0, Math.round((sets - dir) * 10) / 10);
+        const pct = Math.min(100, Math.round((sets / Math.max(1, sub.target || 1)) * 100));
+        const r = recInfo(stats.subLast[sId], g.recH);
+        return `<div class="fit-sub-card ${sId === activeSub ? 'active' : ''}" data-dsub="${sId}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.35rem;">
+            <strong style="font-size:.88rem;">${esc(sub.name)}</strong>
+            <span class="fit-rec-badge ${r.cls}">${r.label}</span>
+          </div>
+          <div class="fit-hm-bar"><i style="width:${pct}%"></i></div>
+          <small style="font-size:.74rem;color:rgba(255,255,255,.72);">${sets}/${sub.target || '—'} sets (Direct ${dir} · Indirect ${ind}) · ${esc(sub.cue)}</small>
+        </div>`;
+      }).join('')}
+      <strong style="font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.68);margin-top:.25rem;">Train ${esc(sObj.name)}</strong>
+      ${matchingEx.map((ex) => {
+        const c = getCfg(ex);
+        return `<div class="fit-ex-top" style="padding:.35rem 0;border-top:1px solid rgba(255,255,255,.1);">
+          <div style="min-width:0;flex:1;">
+            <strong style="font-size:.88rem;">${esc(ex.name)}</strong>
+            <div class="ps-sub">${(ex.p || []).includes(activeSub) ? 'Primary' : 'Secondary'} · ${fmtW(c.w)} × ${c.reps}</div>
+          </div>
+          <button type="button" class="fit-set-b done" data-dlog="${ex.id}">+ Log</button>
+        </div>`;
+      }).join('') || '<span class="ps-sub">Add a custom exercise in Workout.</span>'}
+    </div>`;
+
+    panel.querySelector('#fd-back').onclick = () => {
+      activeGroup = null; activeSub = null; rightTab = 'muscles';
+      if (window.Fitness3D) window.Fitness3D.focusGroup(null);
+      renderAllUI();
+    };
+    panel.querySelectorAll('[data-dsub]').forEach((c) => {
+      c.onclick = () => {
+        activeSub = c.dataset.dsub;
+        if (window.Fitness3D) window.Fitness3D.focusGroup(activeGroup, activeSub);
+        renderDetailPanel(panel, computeStats());
+      };
+    });
+    panel.querySelectorAll('[data-dlog]').forEach((b) => {
+      b.onclick = () => {
+        const ex = getEx(b.dataset.dlog); if (!ex) return;
+        const c = getCfg(ex);
+        fit.logs.unshift({ id: 'lg_' + Date.now(), date: todayIso(), ts: Date.now(), exId: ex.id, name: ex.name, w: c.w, reps: c.reps, tag: 'N' });
+        saveFit(); try { navigator.vibrate?.(14); } catch {}
+        window.My27Sound?.play('ignite');
+        window.Fitness3D?.pulseMuscles(ex.p, ex.s);
+        startRest(fit.restSec);
+        toast(`Logged ${ex.name} (${fmtW(c.w)})`);
+        renderAllUI();
+      };
+    });
+  }
+
+  function renderWorkoutPanel(panel, core) {
+    const iso = todayIso();
+    const list = allEx().filter((e) => (e.split || []).includes(fit.split));
+    panel.innerHTML = `
+      <div class="fit-split-head">
+        <select class="fit-split-select" id="fw-split" aria-label="Workout split">
+          ${SPLITS.map((sp) => `<option value="${esc(sp)}" ${fit.split === sp ? 'selected' : ''}>${esc(sp)}</option>`).join('')}
+        </select>
+        <div style="display:flex;gap:.28rem;">
+          <button type="button" class="fit-hdr-pill" id="fw-rest" title="Start rest timer">${fit.restSec}s</button>
+          <button type="button" class="fit-hdr-pill" id="fw-plan">Plan tomorrow</button>
+          <button type="button" class="fit-hdr-pill" id="fw-add" title="Add custom exercise">+</button>
+        </div>
+      </div>
+      ${list.map((ex) => {
+        const c = getCfg(ex);
+        const doneLogs = fit.logs.filter((l) => l.date === iso && l.exId === ex.id).reverse();
+        const readyUp = doneLogs.filter((l) => l.tag !== 'W').length >= c.sets;
+        const gId = ex.p && ex.p[0] && SUB_META[ex.p[0]] ? SUB_META[ex.p[0]].group : 'chest';
+        const isEditing = openWeightId === ex.id;
+        return `<div class="fit-ex-card">
+          <div class="fit-ex-top">
+            <span class="fit-ex-name" data-eopen="${gId}" data-esub="${(ex.p && ex.p[0]) || ''}">${esc(ex.name)}${readyUp ? `<span class="fit-prog-chip">+${fmtW(stepW())}</span>` : ''}</span>
+            ${isEditing
+              ? `<span class="fit-wstep"><button type="button" data-wdec="${ex.id}">−</button><span>${fmtW(c.w)}</span><button type="button" data-winc="${ex.id}">+</button></span>`
+              : `<button type="button" class="fit-ex-wbtn" data-wedit="${ex.id}" title="Adjust weight">${fmtW(c.w)}</button>`}
+          </div>
+          <div class="fit-set-bubbles">
+            ${[...Array(Math.min(4, c.sets))].map((_, i) => {
+              const lg = doneLogs[i];
+              return `<button type="button" class="fit-set-b ${lg ? 'done' : ''} ${lg && lg.tag === 'W' ? 'tag-w' : ''} ${lg && lg.tag === 'D' ? 'tag-d' : ''} ${lg && lg.tag === 'S' ? 'tag-s' : ''}" data-eset="${ex.id}" data-eidx="${i}" title="Tap to toggle · Long-press / right-click for W/S/D">${lg ? `${lg.tag !== 'N' ? lg.tag : ''}${lg.reps}` : c.reps}</button>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('')}
+      <div id="fc-wrap" hidden class="ps-card" style="margin-top:.35rem;padding:.72rem;">
+        <input id="cx-n" class="ps-input" placeholder="Exercise name">
+        <div class="ps-grid-3">
+          <input id="cx-w" type="number" class="ps-input" value="20" placeholder="${fit.unit}">
+          <input id="cx-r" type="number" class="ps-input" value="10" placeholder="Reps">
+          <input id="cx-s" type="number" class="ps-input" value="3" placeholder="Sets">
+        </div>
+        <select id="cx-sub" class="ps-select">${Object.entries(SUB_META).map(([id, m]) => `<option value="${id}">${esc(GROUPS[m.group].name)} · ${esc(m.name)}</option>`).join('')}</select>
+        <div class="ps-row">
+          <button type="button" class="fit-cta-btn" id="cx-ok">Save</button>
+          <button type="button" class="fit-hdr-pill" id="cx-no">Cancel</button>
+        </div>
+      </div>
+      <div class="fit-hab-sec">
+        <div class="fit-hab-head" id="fh-toggle"><span>Habits</span><span>${fit.habitsOpen ? '▾' : '▸'}</span></div>
+        ${fit.habitsOpen ? core.habits.slice(0, 4).map((hb, idx) => {
+          const chk = Boolean(core.day.h && core.day.h[idx]);
+          return `<label class="fit-hab-row ${chk ? 'done' : ''}"><input type="checkbox" data-hidx="${idx}" ${chk ? 'checked' : ''}><span>${esc(hb)}</span></label>`;
+        }).join('') : ''}
+      </div>
+      <div class="fit-card-foot">${core.water} glasses · ${core.steps.toLocaleString()} steps</div>`;
+
+    panel.querySelector('#fw-split').onchange = (e) => { fit.split = e.target.value; saveFit(); renderAllUI(); };
+    panel.querySelector('#fw-rest').onclick = () => startRest(fit.restSec);
+    panel.querySelector('#fw-plan').onclick = () => { rightTab = 'ai'; renderAllUI(); };
+    panel.querySelector('#fw-add').onclick = () => { const w = panel.querySelector('#fc-wrap'); w.hidden = !w.hidden; };
+    panel.querySelector('#cx-no').onclick = () => { panel.querySelector('#fc-wrap').hidden = true; };
+    panel.querySelector('#cx-ok').onclick = () => {
+      const n = panel.querySelector('#cx-n').value.trim(); if (!n) return;
+      const wv = Number(panel.querySelector('#cx-w').value) || 0;
+      fit.customExercises.push({ id: 'cx_' + Date.now(), name: n, split: [fit.split, 'Full Body'], w: fit.unit === 'lb' ? wv / 2.20462 : wv, reps: Number(panel.querySelector('#cx-r').value) || 10, sets: Number(panel.querySelector('#cx-s').value) || 3, p: [panel.querySelector('#cx-sub').value], s: [] });
+      saveFit(); toast(`${n} added`); renderAllUI();
+    };
+    panel.querySelectorAll('[data-eopen]').forEach((el) => { el.onclick = () => openMuscleDetail(el.dataset.eopen, el.dataset.esub); });
+    panel.querySelectorAll('[data-wedit]').forEach((b) => { b.onclick = () => { openWeightId = b.dataset.wedit; renderWorkoutPanel(panel, getCore()); }; });
+    panel.querySelectorAll('[data-winc]').forEach((b) => {
+      b.onclick = () => {
+        const ex = getEx(b.dataset.winc); const c = getCfg(ex);
+        fit.overrides[ex.id] = Object.assign(c, { w: Math.round((c.w + stepW()) * 10) / 10 });
+        window.My27Sound?.play('tick'); saveFit(); renderWorkoutPanel(panel, getCore());
+      };
+    });
+    panel.querySelectorAll('[data-wdec]').forEach((b) => {
+      b.onclick = () => {
+        const ex = getEx(b.dataset.wdec); const c = getCfg(ex);
+        fit.overrides[ex.id] = Object.assign(c, { w: Math.max(0, Math.round((c.w - stepW()) * 10) / 10) });
+        window.My27Sound?.play('tick'); saveFit(); renderWorkoutPanel(panel, getCore());
+      };
+    });
+
+    const cycleTag = (ex, idx) => {
+      const existing = fit.logs.filter((l) => l.date === iso && l.exId === ex.id).reverse()[idx];
+      if (!existing) return;
+      const order = ['N', 'W', 'S', 'D', 'DEL'];
+      const next = order[(order.indexOf(existing.tag || 'N') + 1) % order.length];
+      if (next === 'DEL') { fit.logs = fit.logs.filter((l) => l.id !== existing.id); window.My27Sound?.play('uncheck'); }
+      else { existing.tag = next; window.My27Sound?.play('set', next); toast(`Set marked: ${next === 'W' ? 'Warm-up' : next === 'S' ? 'Superset' : next === 'D' ? 'Drop set' : 'Working'}`); }
+      saveFit(); renderAllUI();
+    };
+
+    panel.querySelectorAll('[data-eset]').forEach((b) => {
+      let lpTimer = 0, didLp = false;
+      b.onpointerdown = () => {
+        didLp = false;
+        lpTimer = setTimeout(() => {
+          didLp = true;
+          cycleTag(getEx(b.dataset.eset), Number(b.dataset.eidx));
+        }, 450);
+      };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(lpTimer);
+      b.oncontextmenu = (e) => { e.preventDefault(); clearTimeout(lpTimer); cycleTag(getEx(b.dataset.eset), Number(b.dataset.eidx)); };
+      b.onclick = () => {
+        if (didLp) return;
+        const ex = getEx(b.dataset.eset), idx = Number(b.dataset.eidx), c = getCfg(ex);
+        const existing = fit.logs.filter((l) => l.date === iso && l.exId === ex.id).reverse()[idx];
+        if (!existing) {
+          fit.logs.unshift({ id: 'lg_' + Date.now() + idx, date: iso, ts: Date.now(), exId: ex.id, name: ex.name, w: c.w, reps: c.reps, tag: 'N' });
+          try { navigator.vibrate?.(14); } catch {}
+          window.My27Sound?.play('ignite');
+          window.Fitness3D?.pulseMuscles(ex.p, ex.s);
+          startRest(fit.restSec);
+        } else {
+          // Single tap cleanly toggles completed state off (long-press / right-click cycles W/S/D!)
+          fit.logs = fit.logs.filter((l) => l.id !== existing.id);
+          window.My27Sound?.play('uncheck');
+        }
+        saveFit(); renderAllUI();
+      };
+    });
+
+    panel.querySelector('#fh-toggle').onclick = () => { fit.habitsOpen = !fit.habitsOpen; saveFit(); renderWorkoutPanel(panel, getCore()); };
+    panel.querySelectorAll('[data-hidx]').forEach((cb) => {
+      cb.onchange = () => {
+        const idx = Number(cb.dataset.hidx);
+        mutateCore((d) => { d.h[idx] = cb.checked ? 1 : 0; });
+        window.My27Sound?.play(cb.checked ? 'check' : 'uncheck');
+        renderWorkoutPanel(panel, getCore());
+      };
+    });
+  }
+
+  function renderMusclesPanel(panel, stats) {
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.15rem;">
+        <strong style="font-size:1rem;">All 11 Groups · 36 Sub-Muscles</strong>
+        <span class="fit-hdr-pill">${stats.totalWkSets} sets</span>
+      </div>
+      ${Object.entries(GROUPS).map(([gId, g]) => {
+        const v = Math.round((stats.grpSets[gId] || 0) * 10) / 10;
+        const pct = Math.min(100, Math.round((v / g.target) * 100));
+        const chips = Object.entries(g.subs).map(([sId, s]) => {
+          const sv = stats.subSets[sId] || 0;
+          const short = s.name.split(' (')[0].replace('Gastrocnemius ', 'Gastro ').replace('Gluteus ', '');
+          return `<button type="button" class="fit-sub-chip ${sv > 0 ? 'lit' : ''}" data-hmsub="${gId}:${sId}">${esc(short)}${sv ? ' ' + (sv % 1 ? sv.toFixed(1) : sv) : ''}</button>`;
+        }).join('');
+        return `<div class="fit-hm-row" data-hmg="${gId}">
+          <div class="fit-hm-top">
+            <strong style="font-size:.86rem;">${esc(g.name)}</strong>
+            <div class="fit-hm-bar"><i style="width:${pct}%"></i></div>
+            <span style="font-size:.78rem;text-align:right;font-variant-numeric:tabular-nums;color:${v ? '#fff' : 'rgba(255,255,255,.6)'};">${v}/${g.target}</span>
+          </div>
+          <div class="fit-hm-subs">${chips}</div>
+        </div>`;
+      }).join('')}`;
+    panel.querySelectorAll('[data-hmg]').forEach((r) => { r.onclick = () => openMuscleDetail(r.dataset.hmg); });
+    panel.querySelectorAll('[data-hmsub]').forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const [gId, sId] = b.dataset.hmsub.split(':');
+        openMuscleDetail(gId, sId);
+      };
+    });
+  }
+
+  function renderBarbellPanel(panel) {
+    const info = calcPlates(fit.barTargetKg || 60, fit.barWeightKg || 20, fit.unit);
+    const step = fit.unit === 'lb' ? 2.26796 : 2.5;
+    panel.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:1.02rem;">Barbell Plate Loader</strong>
+        <button type="button" class="fit-hdr-pill" id="bb-bar">Bar: ${fit.unit === 'lb' ? (fit.barWeightKg <= 15 ? '35 lb' : '45 lb') : fit.barWeightKg + ' kg'}</button>
+      </div>
+      <div class="fit-barbell-stage">
+        <div class="fit-bar-weight">${info.target} <span style="font-size:.96rem;opacity:.75;">${info.unit}</span></div>
+        ${buildBarbellSvg(info)}
+        <span class="ps-sub">Per side: ${info.plates.length ? info.plates.map((p) => p.w).join(' + ') + ' ' + info.unit : 'Empty bar'}</span>
+      </div>
+      <div class="ps-row" style="justify-content:center;gap:.4rem;margin-top:.3rem;">
+        <button type="button" class="fit-hdr-pill" data-bb="-2">−${fit.unit === 'lb' ? '10' : '5'}</button>
+        <button type="button" class="fit-hdr-pill" data-bb="-1">−${fit.unit === 'lb' ? '5' : '2.5'}</button>
+        <button type="button" class="fit-cta-btn" data-bb="1">+${fit.unit === 'lb' ? '5' : '2.5'}</button>
+        <button type="button" class="fit-hdr-pill" style="background:rgba(255,255,255,.94);color:#151c36;" data-bb="2">+${fit.unit === 'lb' ? '10' : '5'}</button>
+      </div>`;
+    panel.querySelector('#bb-bar').onclick = () => { fit.barWeightKg = fit.barWeightKg === 20 ? 15 : 20; saveFit(); renderBarbellPanel(panel); };
+    panel.querySelectorAll('[data-bb]').forEach((b) => { b.onclick = () => { fit.barTargetKg = Math.max(fit.barWeightKg, Math.round((fit.barTargetKg + Number(b.dataset.bb) * step) * 2) / 2); window.My27Sound?.play('plate'); saveFit(); renderBarbellPanel(panel); }; });
+  }
+
+  function renderAiPanel(panel, stats) {
+    const subSummary = Object.entries(SUB_META).map(([id, m]) => `${m.name}: ${(stats.subSets[id] || 0).toFixed(1)}/${m.target}`).join(', ');
+    const prompt = `Act as my strength coach. Unit: ${fit.unit}. Weekly sets: ${stats.totalWkSets}. Volume: ${Math.round(stats.totalVolKg)} kg.\nSub-muscles: ${subSummary}.\nReply ONLY with JSON next-week targets:\n[{"id":"flat_bench","w":67.5,"reps":8}]`;
+    panel.innerHTML = `
+      <strong style="font-size:1.02rem;">Claude AI Trainer</strong>
+      <p class="ps-sub" style="margin:0;">Free copy/paste loop — works with free Claude.</p>
+      <button type="button" class="fit-cta-btn" id="ai-cp">Copy 4-week stats for Claude</button>
+      <textarea id="ai-in" class="ps-textarea" rows="4" placeholder='Paste JSON reply [{"id":"flat_bench","w":67.5,"reps":8}]'></textarea>
+      <button type="button" class="fit-hdr-pill" style="padding:.54rem 1rem;background:rgba(255,255,255,.94);color:#151c36;" id="ai-ap">Apply next week's weights</button>`;
+    panel.querySelector('#ai-cp').onclick = () => navigator.clipboard?.writeText(prompt).then(() => toast('Stats copied for Claude!'), () => toast('Clipboard unavailable.'));
+    panel.querySelector('#ai-ap').onclick = () => {
+      try {
+        const txt = panel.querySelector('#ai-in').value;
+        const arr = JSON.parse((txt.match(/\[[\s\S]*\]/) || [txt])[0]);
+        let n = 0;
+        arr.forEach((it) => { if (it.id && getEx(it.id)) { fit.overrides[it.id] = Object.assign(getCfg(getEx(it.id)), { w: Number(it.w) || getEx(it.id).w, reps: Number(it.reps) || getEx(it.id).reps }); n++; } });
+        saveFit(); toast(`Updated ${n} targets!`);
+      } catch { toast('Could not read JSON.'); }
+    };
+  }
+
+  function renderCoachPanel(panel, stats) {
+    const cells = [];
+    for (let i = 53; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const cnt = (fit.logs || []).filter((l) => l.date === iso && l.tag !== 'W').length;
+      cells.push(`<i title="${iso}: ${cnt} sets" style="${cnt ? `background:var(--fit-burn);opacity:${Math.min(1, 0.38 + cnt * 0.14)}` : ''}"></i>`);
+    }
+    panel.innerHTML = `
+      <strong style="font-size:.98rem;">Import Strong / Hevy CSV</strong>
+      <label class="fit-hdr-pill" style="cursor:pointer;text-align:center;">Import Workout CSV<input type="file" accept=".csv,.txt" id="fit-csv" hidden></label>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.5rem;">
+        <strong style="font-size:.92rem;">54-Day Lifting Map</strong>
+        <span class="fit-hdr-pill">${Math.round(stats.totalVolKg)} kg</span>
+      </div>
+      <div class="fit-year-grid">${cells.join('')}</div>
+      <strong style="font-size:.92rem;margin-top:.55rem;">Coach Mode Wall</strong>
+      <input id="fc-name" class="ps-input" placeholder="Your coach name" value="${esc(fit.coach.name || '')}">
+      <div class="fit-coach-grid">
+        ${(fit.coach.clients || []).map((cl) => `<div class="fit-coach-card"><span class="fit-hdr-pill">${cl.adhere}%</span><strong style="font-size:.84rem;">${esc(cl.name)}</strong><small class="ps-sub">${cl.sets} sets/wk</small></div>`).join('')}
+      </div>
+      <small style="font-size:.66rem;color:rgba(255,255,255,.48);margin-top:.4rem;line-height:1.35;">3D anatomy: BodyParts3D / © DBCLS (CC BY-SA 2.1 JP) via OrganUI Muscles.</small>`;
+    panel.querySelector('#fc-name').onchange = (e) => { fit.coach.name = e.target.value.trim(); saveFit(); };
+    panel.querySelector('#fit-csv').onchange = async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      let imp = 0;
+      (await f.text()).split(/\r?\n/).slice(1).filter(Boolean).forEach((ln) => {
+        const c = ln.split(',').map((x) => x.replace(/^"|"$/g, '').trim());
+        const nm = (c.find((x) => /[a-z]{4}/i.test(x) && !/^\d{4}-/.test(x)) || '').toLowerCase();
+        const m = allEx().find((ex) => nm.includes(ex.name.split(' ')[0].toLowerCase()));
+        if (m) { fit.logs.push({ id: 'imp_' + Date.now() + '_' + imp++, date: (c[0] || todayIso()).slice(0,10), ts: Date.now() - 86400000, exId: m.id, name: m.name, w: parseFloat(c[4]) || m.w, reps: parseInt(c[5],10) || m.reps, tag: 'N' }); }
+      });
+      saveFit(); toast(`Imported ${imp} sets!`); renderAllUI();
+    };
+  }
+
+  function boot() {
+    ensureDom();
+    injectModePill();
+    window.addEventListener('resize', () => {
+      if (fitActive) {
+        sync3D(computeStats());
+        positionWeakCallout(computeStats());
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && fitActive && rightTab === 'detail') {
+        activeGroup = null; activeSub = null; rightTab = 'workout';
+        if (window.Fitness3D) window.Fitness3D.focusGroup(null);
+        renderAllUI();
+      }
+    });
+    window.openFitnessStudio = () => setFitnessMode(true);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 180));
+  else setTimeout(boot, 180);
+})();

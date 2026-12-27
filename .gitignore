@@ -1,0 +1,11 @@
+﻿node_modules/
+dist/
+android/app/build/
+android/build/
+android/.gradle/
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+*.log
+.DS_Store
+Thumbs.db
