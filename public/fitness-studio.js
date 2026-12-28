@@ -31,6 +31,8 @@
   const SPLITS = ['Arm day', 'Push', 'Pull', 'Legs & Core', 'Full Body', 'Upper', 'Lower'];
 
   const METALS = [
+    { id: 'clean',    name: 'Clean',    grad: 'radial-gradient(circle at 32% 28%,#7e8da1,#475569 58%,#1e293b)' },
+    { id: 'atlas',    name: 'Atlas',    grad: 'radial-gradient(circle at 32% 28%,#f0b09c,#c85d46 58%,#7e2d1e)' },
     { id: 'obsidian', name: 'Obsidian', grad: 'radial-gradient(circle at 32% 28%,#8494a8,#2d3540 58%,#0d1118)' },
     { id: 'steel',    name: 'Steel',    grad: 'radial-gradient(circle at 32% 28%,#e2e8f0,#64748b 62%,#334155)' },
     { id: 'gold',     name: 'Gold',     grad: 'radial-gradient(circle at 32% 28%,#fff3b0,#d99a1b 60%,#784d06)' },
@@ -205,8 +207,8 @@
 
   function defaultFit() {
     return {
-      gender: 'man', metal: 'obsidian', burn: 'orange', unit: 'kg', split: 'Arm day',
-      viewMode: 'orbit',
+      gender: 'man', metal: 'clean', burn: 'orange', unit: 'kg', split: 'Arm day',
+      viewMode: 'orbit', cleanDefaultMigrated: true, atlasDefaultMigrated: true,
       spin: false, barWeightKg: 20, barTargetKg: 60, restSec: 90, habitsOpen: true,
       customExercises: [], overrides: {}, logs: [], nutrition: {},
       coach: { name: '', clients: [{ id: 'c1', name: 'Arjun', sets: 14, adhere: 92 }, { id: 'c2', name: 'Maya', sets: 11, adhere: 84 }] },
@@ -218,6 +220,10 @@
       const d = defaultFit();
       const merged = Object.assign(d, saved, { coach: Object.assign(d.coach, saved.coach || {}) });
       if (!merged.burn) merged.burn = 'orange';
+      if (!saved.cleanDefaultMigrated) {
+        merged.metal = 'clean';
+        merged.cleanDefaultMigrated = true;
+      }
       return merged;
     } catch { return defaultFit(); }
   }
@@ -508,7 +514,26 @@
   }
 
   function sync3D(stats) {
+    const isOG2D = fit.metal === 'clean';
+    const canvasWrap = document.getElementById('fit-3d-canvas-wrap');
+    const ogWrap = document.getElementById('fit-og2d-wrap');
+    const loader = document.getElementById('fit-3d-loader');
+    const backBtn = document.getElementById('fit-back-dual');
+
+    if (canvasWrap) canvasWrap.hidden = isOG2D;
+    if (ogWrap) ogWrap.hidden = !isOG2D;
+
+    if (isOG2D) {
+      if (loader) loader.hidden = true;
+      if (backBtn) backBtn.hidden = !(rightTab === 'detail');
+      renderOpenGym2D(stats);
+      positionWeakCallout(stats);
+      return;
+    }
+
     if (!window.Fitness3D) return;
+    if (loader && !window.Fitness3D.loaded) loader.hidden = false;
+    else if (loader) loader.hidden = true;
     const b = burnObj();
     const effMode = 'orbit';
     const scrub = scrubDayIdx >= 0 ? computeStatsForDay(scrubDayIdx) : null;
@@ -522,9 +547,146 @@
       focusGroup: rightTab === 'detail' ? activeGroup : null,
       highlightSub: rightTab === 'detail' ? activeSub : null,
     });
-    const backBtn = document.getElementById('fit-back-dual');
+    window.Fitness3D.resize();
     if (backBtn) backBtn.hidden = !(rightTab === 'detail');
     positionWeakCallout(stats);
+  }
+
+  // Exact openGym 2D SVG Body Map (front + back side-by-side, crisp vector, zero lag!)
+  let ogPathsCache = null, ogPathsLoading = false;
+  const OG_SPLIT_2D = {
+    male: {
+      front: { deltoids: { 'front-delts': [0, 1] }, obliques: { obliques: [6, 7, 14, 15], serratus: [0, 1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13] } },
+      back: { deltoids: { 'rear-delts': [0, 1] }, 'upper-back': { lats: [1, 5], 'upper-back': [0, 2, 3, 4] } },
+    },
+    female: {
+      front: { deltoids: { 'side-delts': [0, 2], 'front-delts': [1, 3] }, obliques: { obliques: [4, 8], serratus: [0, 1, 2, 3, 5, 6, 7, 9, 10, 11] } },
+      back: { deltoids: { 'rear-delts': [0, 1] }, 'upper-back': { lats: [1, 3], 'upper-back': [0, 2] } },
+    },
+  };
+  const OG_INERT_2D = new Set(['head', 'hair', 'neck', 'hands', 'feet', 'knees', 'ankles']);
+  const OG_MAP_2D = {
+    chest:          { g: 'chest',      n: 'Chest',      s: ['chest_upper', 'chest_mid', 'chest_lower'] },
+    'front-delts':  { g: 'shoulders',  n: 'Front delts', s: ['delt_front', 'delt_side'] },
+    'side-delts':   { g: 'shoulders',  n: 'Side delts',  s: ['delt_side'] },
+    'rear-delts':   { g: 'shoulders',  n: 'Rear delts',  s: ['delt_rear', 'delt_side'] },
+    trapezius:      { g: 'back',       n: 'Traps',      s: ['traps_upper', 'traps_mid', 'traps_lower'] },
+    lats:           { g: 'back',       n: 'Lats',       s: ['lats', 'teres'] },
+    'upper-back':   { g: 'back',       n: 'Upper back', s: ['traps_mid', 'traps_lower', 'teres'] },
+    'lower-back':   { g: 'back',       n: 'Lower back', s: ['erectors'] },
+    biceps:         { g: 'biceps',     n: 'Biceps',     s: ['bicep_long', 'bicep_short', 'brachialis'] },
+    triceps:        { g: 'triceps',    n: 'Triceps',    s: ['tricep_long', 'tricep_lat', 'tricep_med'] },
+    forearm:        { g: 'forearms',   n: 'Forearms',   s: ['forearm_flex', 'forearm_ext'] },
+    abs:            { g: 'core',       n: 'Abs',        s: ['abs_upper', 'abs_lower'] },
+    obliques:       { g: 'core',       n: 'Obliques',   s: ['obliques'] },
+    serratus:       { g: 'core',       n: 'Serratus',   s: ['serratus'] },
+    gluteal:        { g: 'glutes',     n: 'Glutes',     s: ['glute_max', 'glute_med'] },
+    quadriceps:     { g: 'quads',      n: 'Quads',      s: ['quad_rectus', 'quad_lat', 'quad_vmo'] },
+    adductors:      { g: 'quads',      n: 'Adductors',  s: ['adductors'] },
+    'hip-flexors':  { g: 'quads',      n: 'Hip flexors', s: ['quad_rectus'] },
+    hamstring:      { g: 'hamstrings', n: 'Hamstrings', s: ['ham_outer', 'ham_inner'] },
+    calves:         { g: 'calves',     n: 'Calves',     s: ['calf_gastro_out', 'calf_gastro_in', 'soleus'] },
+    tibialis:       { g: 'calves',     n: 'Shins',      s: ['calf_front'] },
+  };
+  function ogSplitPaths2D(view, rules) {
+    const out = {};
+    for (const [k, list] of Object.entries(view.p)) out[k] = list.slice();
+    for (const [from, to] of Object.entries(rules || {})) {
+      const src = view.p[from] || [];
+      delete out[from];
+      for (const [slug, idxs] of Object.entries(to)) out[slug] = (out[slug] || []).concat(idxs.map((i) => src[i]).filter(Boolean));
+    }
+    return out;
+  }
+  function ogLevelForSlug(slug, subSets, subLast, now) {
+    const m = OG_MAP_2D[slug];
+    if (!m) return 0;
+    let maxH = 0;
+    for (const sid of m.s) {
+      if (rightTab === 'detail' && activeSub && sid === activeSub) return 4;
+      if (coolMode && rightTab !== 'detail' && subLast && subLast[sid] > 0) {
+        const hrs = Math.max(0, (now - subLast[sid]) / 3600000);
+        const h = hrs < 24 ? 1.0 : hrs < 48 ? (0.72 - ((hrs - 24) / 24) * 0.34) : hrs < 72 ? (0.34 - ((hrs - 48) / 24) * 0.24) : 0;
+        if (h > maxH) maxH = h;
+      } else {
+        const sets = Number((subSets && subSets[sid]) || 0);
+        if (sets > 0) {
+          const tgt = Math.max(1, Number(SUB_TARGETS[sid] || 3));
+          const h = Math.min(1, 0.22 + (sets / tgt) * 0.78);
+          if (h > maxH) maxH = h;
+        }
+      }
+    }
+    if (maxH >= 0.80) return 4;
+    if (maxH >= 0.55) return 3;
+    if (maxH >= 0.28) return 2;
+    if (maxH >= 0.06) return 1;
+    return 0;
+  }
+  function renderOpenGym2D(stats) {
+    const wrap = document.getElementById('fit-og2d-wrap');
+    if (!wrap) return;
+    if (!ogPathsCache) {
+      if (!ogPathsLoading) {
+        ogPathsLoading = true;
+        fetch('./p27/fit/opengym-paths.json').then((r) => r.json()).then((d) => {
+          ogPathsCache = d;
+          ogPathsLoading = false;
+          renderOpenGym2D(computeStats());
+        }).catch(() => { ogPathsLoading = false; });
+      }
+      return;
+    }
+    const sex = fit.gender === 'woman' ? 'female' : 'male';
+    const scrub = scrubDayIdx >= 0 ? computeStatsForDay(scrubDayIdx) : null;
+    const subSets = scrub ? scrub.subSets : (stats ? stats.subSets : {});
+    const subLast = scrub ? scrub.subLast : (stats ? stats.subLast : {});
+    const now = Date.now();
+    const focusGrp = rightTab === 'detail' ? activeGroup : null;
+
+    const buildSvg = (side, label) => {
+      const view = ogPathsCache[sex][side];
+      const map = ogSplitPaths2D(view, OG_SPLIT_2D[sex][side]);
+      let paths = '';
+      for (const [slug, arr] of Object.entries(map)) {
+        if (!OG_INERT_2D.has(slug)) continue;
+        const cls = slug === 'hair' ? 'og-hair' : 'og-sil';
+        for (const d of arr) paths += `<path class="${cls}" d="${d}"/>`;
+      }
+      for (const [slug, arr] of Object.entries(map)) {
+        if (OG_INERT_2D.has(slug)) continue;
+        const info = OG_MAP_2D[slug];
+        const lv = ogLevelForSlug(slug, subSets, subLast, now);
+        const dim = focusGrp && info && info.g !== focusGrp ? ' is-dim' : '';
+        const sel = rightTab === 'detail' && info && activeSub && info.s.includes(activeSub) ? ' is-sel' : '';
+        for (const d of arr) {
+          paths += `<path class="og-m l${lv}${dim}${sel}" data-og="${slug}" d="${d}"/>`;
+        }
+      }
+      return `<div class="og2d-fig"><svg viewBox="${view.vb}" role="img" aria-label="${label}">${paths}</svg><span>${label}</span></div>`;
+    };
+
+    wrap.innerHTML = `<div class="og2d-pair">${buildSvg('front', 'FRONT')}${buildSvg('back', 'BACK')}</div>
+      <div class="og2d-legend"><span>Rested</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i><span>Trained</span></div>`;
+
+    wrap.querySelectorAll('.og-m').forEach((el) => {
+      const slug = el.dataset.og;
+      const info = OG_MAP_2D[slug];
+      if (!info) return;
+      el.addEventListener('click', () => openMuscleDetail(info.g, info.s[0]));
+      el.addEventListener('pointermove', (e) => {
+        if (e.pointerType !== 'mouse') return;
+        const tip = document.getElementById('fit-hover-tip'); if (!tip) return;
+        const total = info.s.reduce((a, sid) => a + Number(subSets[sid] || 0), 0);
+        tip.hidden = false;
+        tip.style.left = e.clientX + 'px';
+        tip.style.top = e.clientY + 'px';
+        tip.textContent = `${info.n} · ${total.toFixed(1).replace(/\.0$/, '')} sets`;
+      });
+      el.addEventListener('pointerleave', () => {
+        const tip = document.getElementById('fit-hover-tip'); if (tip) tip.hidden = true;
+      });
+    });
   }
 
   function getRingName() {
@@ -681,6 +843,7 @@
       <aside class="fit-col-score" id="fit-score"></aside>
       <section class="fit-col-stage">
         <button type="button" id="fit-back-dual" hidden>← Full body</button>
+        <div id="fit-og2d-wrap" hidden></div>
         <div id="fit-3d-canvas-wrap"></div>
         <div class="fit-3d-loader" id="fit-3d-loader">Loading 3D anatomy…</div>
         <section class="g" id="fit-dock-bar"></section>
@@ -927,9 +1090,10 @@
     const doneSets = splitList.reduce((s, e) => s + Math.min(4, fit.logs.filter((l) => l.date === iso && l.exId === e.id).length), 0);
     bar.innerHTML = `
       <div class="fit-dock-grp">
-        <button type="button" class="fit-cam-btn ${fit.spin ? 'active' : ''}" id="fd-spin">Spin</button>
+        ${fit.metal !== 'clean' ? `<button type="button" class="fit-cam-btn ${fit.spin ? 'active' : ''}" id="fd-spin">Spin</button>` : ''}
         <button type="button" class="fit-cam-btn ${fit.gender === 'man' ? 'active' : ''}" data-gen="man">M</button>
         <button type="button" class="fit-cam-btn ${fit.gender === 'woman' ? 'active' : ''}" data-gen="woman">W</button>
+        <button type="button" class="fit-cam-btn ${fit.metal === 'clean' || fit.metal === 'atlas' ? 'active' : ''}" id="fd-style" title="Switch: openGym 2D / Atlas 3D / Dark 3D">${fit.metal === 'atlas' ? 'Atlas' : (fit.metal === 'obsidian' ? 'Dark' : 'openGym')}</button>
         <button type="button" class="fit-cam-btn" id="fd-unit">${fit.unit.toUpperCase()}</button>
         <button type="button" class="fit-cam-btn ${coolMode ? 'active' : ''}" id="fd-cool" title="72h live muscle cooling vs weekly">${coolMode ? '72h' : 'Wk'}</button>
         <button type="button" class="fit-cam-btn" id="fd-share" title="Export 1080×1920 Flex Card PNG">Share</button>
@@ -944,12 +1108,20 @@
     const mpProt = bar.querySelector('#fmp-prot');
     if (mpProt) mpProt.onclick = () => document.getElementById('fp-inc')?.click();
 
-    bar.querySelector('#fd-spin').onclick = () => {
+    const spinBtn = bar.querySelector('#fd-spin');
+    if (spinBtn) spinBtn.onclick = () => {
       fit.spin = !fit.spin;
       fit.viewMode = 'orbit';
       saveFit(); sync3D(computeStats()); renderDockBar();
     };
     bar.querySelectorAll('[data-gen]').forEach((b) => { b.onclick = () => { fit.gender = b.dataset.gen; saveFit(); sync3D(computeStats()); renderDockBar(); }; });
+    bar.querySelector('#fd-style').onclick = () => {
+      const order = ['clean', 'atlas', 'obsidian'];
+      const idx = order.indexOf(fit.metal);
+      fit.metal = order[(idx + 1) % order.length];
+      fit.cleanDefaultMigrated = true;
+      saveFit(); sync3D(computeStats()); renderDockBar();
+    };
     bar.querySelector('#fd-unit').onclick = () => { fit.unit = fit.unit === 'kg' ? 'lb' : 'kg'; saveFit(); renderAllUI(); };
     bar.querySelector('#fd-cool').onclick = () => { coolMode = !coolMode; window.My27Sound?.play('tick'); toast(coolMode ? '72-hour live muscle cooling' : 'Weekly set volume glow'); renderAllUI(); };
     bar.querySelector('#fd-share').onclick = () => { window.My27Sound?.play('exportSnap'); const st = computeStats(); exportFlexCard(st, calcFitnessScore(st)); };
