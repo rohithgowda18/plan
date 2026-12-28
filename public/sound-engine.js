@@ -78,7 +78,7 @@
       const s = p.settings || {};
       return {
         sound: Boolean(s.sound),
-        soundVol: typeof s.soundVol === 'number' ? s.soundVol : 0.90,
+        soundVol: typeof s.soundVol === 'number' ? s.soundVol : 0.72,
         soundTheme: s.soundTheme || 'glass',
         haptics: s.haptics !== false,
         music: Boolean(s.music),
@@ -88,7 +88,7 @@
         ambientVol: typeof s.ambientVol === 'number' ? s.ambientVol : 0.50,
       };
     } catch {
-      return { sound: false, soundVol: 0.90, soundTheme: 'glass', haptics: true, music: false, musicVol: 0.72, musicTune: 'auto', ambient: 'off', ambientVol: 0.50 };
+      return { sound: false, soundVol: 0.72, soundTheme: 'glass', haptics: true, music: false, musicVol: 0.72, musicTune: 'auto', ambient: 'off', ambientVol: 0.50 };
     }
   }
   function saveSettingsPatch(patch) {
@@ -139,13 +139,13 @@
 
   function applyVolumes() {
     const s = cfg();
-    const sv = Math.max(0, Math.min(1, typeof s.soundVol === 'number' ? s.soundVol : 0.90));
+    const sv = Math.max(0, Math.min(1, typeof s.soundVol === 'number' ? s.soundVol : 0.72));
     const mv = Math.max(0, Math.min(1, typeof s.musicVol === 'number' ? s.musicVol : 0.72));
     const av = Math.max(0, Math.min(1, typeof s.ambientVol === 'number' ? s.ambientVol : 0.50));
     if (ctx) {
       const t = ctx.currentTime;
-      sfxBus.gain.setTargetAtTime(Math.min(1.25, sv * 1.05), t, 0.02);
-      bellBus.gain.setTargetAtTime(Math.min(1.35, Math.max(0.95, sv * 1.15)), t, 0.02);
+      sfxBus.gain.setTargetAtTime(Math.min(1.0, sv * 0.84), t, 0.02);
+      bellBus.gain.setTargetAtTime(Math.min(1.08, Math.max(0.76, sv * 0.92)), t, 0.02);
       ambGainNode.gain.setTargetAtTime(av * 0.65, t, 0.06);
     }
     if (musicAudio) {
@@ -379,8 +379,7 @@
         playSample('winChime', { rate: 1.04 * r, gain: 1.05 });
         break;
       case 'muscleFocus':
-        Haptics.tap();
-        playSample('bowlZen', { rate: 1.1 * r, gain: 0.62, dur: 0.9 });
+        // Body part sound removed per user request
         break;
       case 'worldShift':
         playSample('windChimes', { rate: r, gain: 0.88, dur: 2.0 });

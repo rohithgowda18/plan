@@ -250,7 +250,7 @@ function doPost(e) {
       sleepLabel: '11:00 PM',
       haptics: true,
       sound: false,
-      soundVol: 0.88,
+      soundVol: 0.72,
       soundTheme: 'glass',   // 'glass' | 'cozy' | 'crisp'
       music: false,
       musicVol: 0.72,
@@ -301,6 +301,16 @@ function doPost(e) {
       ],
       video: { title: 'My 2027 Launch Video', rooms: {}, hooks: ['Most people plan wrong. Here is the fix.'], script: '' },
       launchChecks: {},
+      brief: {
+        drafts: [
+          { id: 'dr1', text: 'Follow up on key email reply', done: false },
+          { id: 'dr2', text: 'Draft weekly scorecard note', done: false },
+        ],
+        waitingOn: [
+          { id: 'wo1', who: 'Example contact', what: 'Confirm Friday timing', days: 2 },
+        ],
+      },
+      letterOpenedDate: '',
     };
   }
 
@@ -573,7 +583,7 @@ function doPost(e) {
     else stopGyroTilt();
   }
 
-  // Inject Goal Pace Badges ("Ahead" / "On track" / "Behind") directly onto #goals .go .r
+  // Inject Goal Pace Badges ("Ahead" / "On track" / "Behind · X/wk") directly onto #goals .go .r
   function updateGoalPace() {
     const S = readCore();
     const rows = document.querySelectorAll('#goals .go .r');
@@ -585,13 +595,19 @@ function doPost(e) {
       return;
     }
     if (!S || !S.goals) return;
+    const nowD = new Date();
     const yearPct = getYearElapsedPct();
     // Target pace starts gently in Dec 2026
-    const expectedPct = new Date().getFullYear() < 2027 ? 0 : yearPct;
+    const expectedPct = nowD.getFullYear() < 2027 ? 0 : yearPct;
+    const end2027 = new Date(2027, 11, 31, 23, 59, 59);
+    const wksLeft = Math.max(1, Math.ceil((end2027 - nowD) / (7 * 864e5)));
 
     rows.forEach((row, i) => {
       const arr = S.goals[i] || [0, 0, 0, 0];
-      const pct = Math.round((arr.filter(Boolean).length / 4) * 100);
+      const doneSteps = arr.filter(Boolean).length;
+      const pct = Math.round((doneSteps / 4) * 100);
+      const stepsLeft = Math.max(0, 4 - doneSteps);
+      const expectedSteps = Math.max(1, Math.round((expectedPct / 100) * 4));
       let badge = row.querySelector('.plus-pace');
       if (!badge) {
         badge = document.createElement('span');
@@ -600,15 +616,24 @@ function doPost(e) {
       }
       let nextCls = 'plus-pace behind';
       let nextTxt = 'Behind';
+      let titleTxt = '';
       if (pct >= expectedPct + 10 || pct === 100) {
         nextCls = 'plus-pace ahead';
         nextTxt = pct === 100 ? 'Complete' : 'Ahead';
+        titleTxt = pct === 100 ? 'Goal completed!' : `Ahead of ${expectedPct}% year pace`;
       } else if (pct >= expectedPct - 10) {
         nextCls = 'plus-pace track';
         nextTxt = 'On track';
+        titleTxt = stepsLeft ? `${stepsLeft} step${stepsLeft > 1 ? 's' : ''} left across ~${wksLeft} wks` : 'Right on pace';
+      } else {
+        const behindSteps = Math.max(1, expectedSteps - doneSteps);
+        const wkPerStep = Math.max(1, Math.floor(wksLeft / Math.max(1, stepsLeft)));
+        nextTxt = `${behindSteps} behind · 1/${wkPerStep > 4 ? 'mo' : wkPerStep + 'w'}`;
+        titleTxt = `${behindSteps} step${behindSteps > 1 ? 's' : ''} behind pace — finish 1 every ${wkPerStep} wk${wkPerStep > 1 ? 's' : ''} to hit 100% by Dec 31`;
       }
       if (badge.className !== nextCls) badge.className = nextCls;
       if (badge.textContent !== nextTxt) badge.textContent = nextTxt;
+      if (titleTxt && badge.title !== titleTxt) badge.title = titleTxt;
     });
   }
 
@@ -742,18 +767,18 @@ function doPost(e) {
       };
     }
 
-    // Add native Settings & 3D Studio item inside #mo (••• menu)
+    // Add single Settings shortcut inside #mo (••• menu) pointing to the ONE full-page Settings!
     const mo = document.getElementById('mo');
     if (mo && !mo.querySelector('#ps-open-settings')) {
       const sb = document.createElement('button');
       sb.id = 'ps-open-settings';
       sb.className = 'end';
-      sb.textContent = 'Settings & 3D Studio';
+      sb.textContent = 'Settings & Profile';
       sb.onclick = () => {
         mo.hidden = true;
         const more = document.getElementById('more');
         if (more) more.setAttribute('aria-expanded', 'false');
-        openStudio('settings');
+        if (typeof window.openSettingsPage === 'function') window.openSettingsPage();
       };
       const mine = mo.querySelector('#mine');
       if (mine) mo.insertBefore(sb, mine);
@@ -844,6 +869,26 @@ function doPost(e) {
   // ============ PLUS STUDIO SHEET ============
   let activeTab = 'look';
   let activeClub = 'fitness';
+  let visionCatFilter = 'all';
+  let familyThemeId = 'midnight';
+
+  const FAMILY_THEMES = [
+    { id: 'midnight', label: 'Midnight Gold', bg0: '#0f1734', bg1: '#2b1e3d', border: 'rgba(255,214,154,0.52)', text: '#fff5e4', accent: '#ffb347' },
+    { id: 'rose', label: 'Rose Sunset', bg0: '#35122b', bg1: '#692544', border: 'rgba(255,196,216,0.5)', text: '#fff1f5', accent: '#ff96b8' },
+    { id: 'alpine', label: 'Alpine Emerald', bg0: '#0b2524', bg1: '#16453e', border: 'rgba(154,242,216,0.48)', text: '#edfff9', accent: '#6ee7b7' },
+    { id: 'ivory', label: 'Ivory Classic', bg0: '#fdf7eb', bg1: '#f0e2c9', border: 'rgba(148,104,48,0.45)', text: '#2f2114', accent: '#b45309' },
+  ];
+
+  const BRIEF_HELPERS = [
+    { id: 'bh_morning', title: 'Morning Brief', desc: 'Pick top 3 from calendar & notes', prompt: 'Write a calm morning brief with 3 non-negotiable priorities for today, calling out any schedule conflicts or overdue goals.' },
+    { id: 'bh_inbox', title: 'Inbox Triage', desc: 'Sort into Reply Today / Week / Drop', prompt: 'Sort these saved emails into: (1) Reply today, (2) This week, (3) No reply needed, (4) Watch out. Draft crisp replies in my voice.' },
+    { id: 'bh_followup', title: 'Follow-Up Nudge', desc: 'Short honest bump for quiet threads', prompt: 'Draft a polite, 2-sentence follow-up nudge for someone I have been waiting on. Keep it warm, direct, and easy to reply to.' },
+    { id: 'bh_proposal', title: 'Proposal Draft', desc: '2–3 priced options from call notes', prompt: 'Turn these call notes into a clear, priced proposal with 3 options (Essential, Recommended, Full), timeline, and next step.' },
+    { id: 'bh_scorecard', title: 'Weekly Scorecard', desc: '5–15 key numbers & off-track flags', prompt: 'Review my weekly numbers and output a scorecard flagging anything off track, plus ONE concrete fix for next week.' },
+    { id: 'bh_offer', title: 'Offer Review', desc: 'Pressure-test value stack & guarantee', prompt: 'Audit my offer: target buyer, clear outcome, value stack, honest urgency, and guarantee. Give me 1 test to run this week.' },
+    { id: 'bh_subs', title: 'Recurring Charges Audit', desc: 'Spot unused subs & free swaps', prompt: 'From this CSV of bank charges, list every recurring subscription with monthly and yearly totals, and suggest free replacements.' },
+    { id: 'bh_repurpose', title: '1-to-Many Repurposer', desc: 'Turn 1 idea into posts + script', prompt: 'Turn this single idea into: 3 short social posts, 1 newsletter paragraph, 1 30-second video script, and 5 punchy headlines.' },
+  ];
 
   function openStudio(tabName) {
     activeTab = tabName || 'look';
@@ -858,12 +903,12 @@ function doPost(e) {
       </div>
       <div class="ps-tabs" role="tablist">
         <button type="button" class="ps-tab" data-pst="look">${ICONS.palette}<span>Look</span></button>
-        <button type="button" class="ps-tab" data-pst="trackers">${ICONS.sliders}<span>Trackers</span></button>
+        <button type="button" class="ps-tab" data-pst="brief">${ICONS.grid}<span>Brief OS</span></button>
         <button type="button" class="ps-tab" data-pst="letter">${ICONS.mail}<span>Day Letter</span></button>
+        <button type="button" class="ps-tab" data-pst="trackers">${ICONS.sliders}<span>Trackers</span></button>
         <button type="button" class="ps-tab" data-pst="medals">${ICONS.award}<span>12 Medals</span></button>
         <button type="button" class="ps-tab" data-pst="club">${ICONS.grid}<span>Club Suite</span></button>
-        <button type="button" class="ps-tab" data-pst="sync">${ICONS.cloud}<span>Sync &amp; Alerts</span></button>
-        <button type="button" class="ps-tab" data-pst="settings">${ICONS.settings}<span>Settings</span></button>
+        <button type="button" class="ps-tab" data-pst="sync">${ICONS.cloud}<span>Sync</span></button>
       </div>
       <div class="ps-body" id="ps-body"></div>
     </div>`;
@@ -888,12 +933,163 @@ function doPost(e) {
     const snap = getRealSnapshot();
 
     if (activeTab === 'look') renderLookTab(body);
+    else if (activeTab === 'brief') renderBriefTab(body, snap);
     else if (activeTab === 'trackers') renderTrackersTab(body);
     else if (activeTab === 'letter') renderLetterTab(body, snap);
     else if (activeTab === 'medals') renderMedalsTab(body, snap);
     else if (activeTab === 'club') renderClubTab(body);
     else if (activeTab === 'sync') renderSyncTab(body);
     else if (activeTab === 'settings') renderSettingsTab(body, snap);
+  }
+
+  function getBriefState() {
+    if (!plus.brief || typeof plus.brief !== 'object') {
+      plus.brief = { drafts: [], waitingOn: [] };
+    }
+    plus.brief.drafts = Array.isArray(plus.brief.drafts) ? plus.brief.drafts : [];
+    plus.brief.waitingOn = Array.isArray(plus.brief.waitingOn) ? plus.brief.waitingOn : [];
+    return plus.brief;
+  }
+
+  function getDisplayName() {
+    try {
+      const prof = JSON.parse(localStorage.getItem('my_2027_profile_v1') || '{}');
+      return String(prof.name || plus.userName || '').trim();
+    } catch { return String(plus.userName || '').trim(); }
+  }
+
+  function renderBriefTab(body, snap) {
+    const br = getBriefState();
+    const openDrafts = br.drafts.filter((d) => !d.done).length;
+    const waitCnt = br.waitingOn.length;
+    const memCnt = (snap.top3Text?.length || 0) + (plus.sundayEntries?.length || 0) + (plus.visionCards?.length || 0) + (plus.customTrackers?.length || 0);
+    const todaySlots = (() => { try { return getRoutineSlots(new Date().getDay()).slice(0, 4); } catch { return []; } })();
+    const S = readCore();
+    const behindGoals = (S?.plan?.goals || []).map(([n], i) => {
+      const done = (S?.goals?.[i] || []).filter(Boolean).length;
+      return done < 4 ? `${n} (${done}/4)` : '';
+    }).filter(Boolean).slice(0, 2);
+    const name = getDisplayName() || 'there';
+
+    body.innerHTML = `
+      <div class="bo-stats">
+        <div class="bo-stat"><small>Drafts waiting</small><b class="is-green">${openDrafts}</b><span>You send — nothing goes out alone</span></div>
+        <div class="bo-stat"><small>Waiting on</small><b>${waitCnt}</b><span>${waitCnt ? 'Oldest: ' + Math.max(...br.waitingOn.map((w) => Number(w.days) || 0)) + 'd' : 'Inbox clear'}</span></div>
+        <div class="bo-stat"><small>In memory</small><b>${memCnt}</b><span>Saved offline in this browser</span></div>
+      </div>
+
+      <div class="ps-card bo-brief-card">
+        <div class="ps-card-head">
+          <div>
+            <h3>Today's brief · ${esc(new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }))}</h3>
+            <span class="ps-sub">Good day, ${esc(name)}. Score ${snap.score}/100 · ${snap.streak}d streak</span>
+          </div>
+          <button type="button" class="ps-btn accent" id="bo-open-letter">Open Wax-Seal Letter</button>
+        </div>
+        <div class="bo-grid-2">
+          <div class="bo-box">
+            <strong>Top 3 priorities</strong>
+            ${(snap.top3Text && snap.top3Text.length ? snap.top3Text : ['Pick your 3 priorities in Day Letter']).map((t, i) => `<div class="bo-line"><em>${i + 1}</em><span>${esc(t)}</span></div>`).join('')}
+          </div>
+          <div class="bo-box">
+            <strong>Calendar &amp; routine today</strong>
+            ${todaySlots.length ? todaySlots.map((sl) => `<div class="bo-line"><em class="tm">${esc(sl.time || sl.t || '•')}</em><span>${esc(sl.title || sl.n || '')}</span></div>`).join('') : '<div class="ps-sub">No routine blocks set yet.</div>'}
+          </div>
+        </div>
+        ${behindGoals.length ? `<div class="bo-alert">Active 2027 goals needing focus: <strong>${esc(behindGoals.join(' · '))}</strong></div>` : ''}
+      </div>
+
+      <div class="bo-grid-2">
+        <div class="ps-card">
+          <div class="ps-card-head"><h3>Drafts waiting</h3><span class="ps-badge">${openDrafts} open</span></div>
+          <div class="ps-row">
+            <input id="bo-dr-in" class="ps-input" style="flex:1;" placeholder="Add draft to review...">
+            <button type="button" class="ps-btn primary" id="bo-dr-add">+</button>
+          </div>
+          <div class="bo-list">
+            ${br.drafts.map((d, i) => `<div class="ps-list-row ${d.done ? 'bo-done' : ''}">
+              <label style="display:flex;align-items:center;gap:.45rem;flex:1;cursor:pointer;">
+                <input type="checkbox" data-bdr="${i}" ${d.done ? 'checked' : ''}>
+                <span style="font-size:.82rem;">${esc(d.text)}</span>
+              </label>
+              <button type="button" class="ps-btn" style="padding:.15rem .45rem;" data-bdrdel="${i}">×</button>
+            </div>`).join('') || '<span class="ps-sub">No drafts waiting.</span>'}
+          </div>
+        </div>
+
+        <div class="ps-card">
+          <div class="ps-card-head"><h3>Waiting on</h3><span class="ps-badge">${waitCnt}</span></div>
+          <div class="ps-row">
+            <input id="bo-wo-who" class="ps-input" style="flex:1;" placeholder="Who">
+            <input id="bo-wo-what" class="ps-input" style="flex:1.4;" placeholder="For what">
+            <button type="button" class="ps-btn primary" id="bo-wo-add">+</button>
+          </div>
+          <div class="bo-list">
+            ${br.waitingOn.map((w, i) => `<div class="ps-list-row">
+              <div style="flex:1;min-width:0;"><strong style="font-size:.82rem;">${esc(w.who)}</strong><div class="ps-sub">${esc(w.what)} · ${Number(w.days) || 0}d</div></div>
+              <button type="button" class="ps-btn accent" style="padding:.22rem .5rem;font-size:.72rem;" data-bonudge="${i}">Nudge</button>
+              <button type="button" class="ps-btn" style="padding:.15rem .45rem;" data-bwodel="${i}">×</button>
+            </div>`).join('') || '<span class="ps-sub">Nobody holding you up!</span>'}
+          </div>
+        </div>
+      </div>
+
+      <div class="ps-card">
+        <div class="ps-card-head">
+          <h3>Business Pack Helpers</h3>
+          <span class="ps-sub">8 one-tap Claude prompts — zero API keys needed</span>
+        </div>
+        <div class="bo-helpers">
+          ${BRIEF_HELPERS.map((h) => `<button type="button" class="bo-helper" data-bh="${h.id}">
+            <strong>${esc(h.title)}</strong>
+            <span>${esc(h.desc)}</span>
+            <em>Copy prompt →</em>
+          </button>`).join('')}
+        </div>
+      </div>`;
+
+    body.querySelector('#bo-open-letter').onclick = () => {
+      activeTab = 'letter';
+      plus.letterOpenedDate = '';
+      renderStudioBody();
+    };
+    body.querySelector('#bo-dr-add').onclick = () => {
+      const t = body.querySelector('#bo-dr-in').value.trim();
+      if (!t) return;
+      br.drafts.unshift({ id: 'dr_' + Date.now(), text: t, done: false });
+      savePlus(); renderBriefTab(body, snap);
+    };
+    body.querySelectorAll('[data-bdr]').forEach((cb) => {
+      cb.onchange = () => { br.drafts[Number(cb.dataset.bdr)].done = cb.checked; savePlus(); renderBriefTab(body, snap); };
+    });
+    body.querySelectorAll('[data-bdrdel]').forEach((b) => {
+      b.onclick = () => { br.drafts.splice(Number(b.dataset.bdrdel), 1); savePlus(); renderBriefTab(body, snap); };
+    });
+    body.querySelector('#bo-wo-add').onclick = () => {
+      const who = body.querySelector('#bo-wo-who').value.trim();
+      const what = body.querySelector('#bo-wo-what').value.trim();
+      if (!who) return;
+      br.waitingOn.unshift({ id: 'wo_' + Date.now(), who, what: what || 'Reply pending', days: 0 });
+      savePlus(); renderBriefTab(body, snap);
+    };
+    body.querySelectorAll('[data-bonudge]').forEach((b) => {
+      b.onclick = () => {
+        const w = br.waitingOn[Number(b.dataset.bonudge)];
+        const prompt = `Draft a short, friendly 2-sentence follow-up note to ${w.who} about "${w.what}". No fluff.`;
+        navigator.clipboard?.writeText(prompt).then(() => toast('Nudge prompt copied for Claude!'), () => toast('Copy failed'));
+      };
+    });
+    body.querySelectorAll('[data-bwodel]').forEach((b) => {
+      b.onclick = () => { br.waitingOn.splice(Number(b.dataset.bwodel), 1); savePlus(); renderBriefTab(body, snap); };
+    });
+    body.querySelectorAll('[data-bh]').forEach((b) => {
+      b.onclick = () => {
+        const h = BRIEF_HELPERS.find((x) => x.id === b.dataset.bh);
+        if (!h) return;
+        navigator.clipboard?.writeText(h.prompt).then(() => toast(`${h.title} prompt copied!`), () => toast('Copy failed'));
+        playSfx('tick');
+      };
+    });
   }
 
   function renderLookTab(body) {
@@ -1111,24 +1307,64 @@ function doPost(e) {
 
   function renderLetterTab(body, snap) {
     const yearPct = getYearElapsedPct();
+    const tIso = todayIso();
+    const isOpened = plus.letterOpenedDate === tIso;
+    const name = getDisplayName() || 'there';
+    const picks = (plus.suggestedTop3 && plus.suggestedTop3.length === 3)
+      ? plus.suggestedTop3
+      : (snap.top3Text && snap.top3Text.length === 3 ? snap.top3Text : ['Finish your highest-leverage task first', 'Hit your water goal & move 30 minutes', 'Plan tomorrow’s Top 3 before bed']);
+    const todaySlots = (() => { try { return getRoutineSlots(new Date().getDay()).slice(0, 3); } catch { return []; } })();
+    const S = readCore();
+    const behindGoals = (S?.plan?.goals || []).map(([n], i) => {
+      const done = (S?.goals?.[i] || []).filter(Boolean).length;
+      return done < 4 ? `${n} (${done}/4 steps)` : '';
+    }).filter(Boolean).slice(0, 2);
+
     body.innerHTML = `
       <div class="ps-card">
         <div class="ps-card-head">
           <h3>Morning letter &amp; 3 things to do first</h3>
-          <span class="ps-sub">Copy prompt for Claude/ChatGPT, or connect Gemini API</span>
+          <button type="button" class="ps-btn" id="lt-reseal" style="padding:.24rem .62rem;font-size:.76rem;">${isOpened ? 'Fold envelope' : 'Sealed'}</button>
         </div>
-        <div class="ps-row">
-          <input id="lt-key" type="password" class="ps-input" style="flex:1;min-width:14rem;" placeholder="Optional Gemini API key (stays in this browser)" value="${esc(plus.geminiKey)}">
+
+        ${!isOpened ? `
+          <div class="wax-stage">
+            <div class="wax-env" id="wax-env">
+              <div class="wax-flap"></div>
+              <div class="wax-body">
+                <span class="wax-to">For ${esc(name)} · ${esc(new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</span>
+              </div>
+              <button type="button" class="wax-seal" id="wax-open-btn" aria-label="Tap to open letter">27</button>
+            </div>
+            <button type="button" class="wax-tap-pill" id="wax-open-pill">Tap to open</button>
+            <span class="ps-sub">A calm morning letter built from your live score, goals &amp; routine.</span>
+          </div>
+        ` : `
+          <div class="wax-opened">
+            <div class="wax-meta">Today, ${esc(new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))} · Daily brief</div>
+            <h4 class="wax-greet">Good morning, ${esc(name)}.</h4>
+            <div class="ps-letter-text wax-body-text" id="lt-text">${esc(plus.dailyLetter || `You are at ${snap.score}/100 with a ${snap.streak}-day streak. Water ${snap.water}/${snap.waterGoal}, sleep ${snap.sleep}h.${behindGoals.length ? '\n\nWatchlist: ' + behindGoals.join(' · ') + '.' : ''}\n\nProtect one quiet focus block before reacting to notifications.`)}</div>
+            ${todaySlots.length ? `
+              <div class="wax-cal">
+                <strong class="wax-lbl">On your routine today</strong>
+                ${todaySlots.map((sl) => `<div class="wax-cal-row"><em>${esc(sl.time || sl.t || '•')}</em><span>${esc(sl.title || sl.n || '')}</span></div>`).join('')}
+              </div>` : ''}
+            <div class="wax-picks">
+              <div class="wax-picks-h">
+                <strong class="wax-lbl">Your 3 for today</strong>
+                <button type="button" class="ps-btn accent" id="lt-apply" style="padding:.28rem .78rem;font-size:.78rem;">Use these</button>
+              </div>
+              ${picks.map((p, i) => `<div class="wax-pick-row"><i>${i + 1}</i><span>${esc(p)}</span></div>`).join('')}
+            </div>
+          </div>
+        `}
+
+        <div class="ps-row" style="margin-top:.35rem;">
+          <input id="lt-key" type="password" class="ps-input" style="flex:1;min-width:12rem;" placeholder="Optional Gemini API key (local only)" value="${esc(plus.geminiKey)}">
           <button type="button" class="ps-btn accent" id="lt-gen">Write letter</button>
           <button type="button" class="ps-btn" id="lt-copy">Copy Claude prompt</button>
         </div>
-        <div class="ps-letter">
-          <div class="ps-letter-text" id="lt-text">${esc(plus.dailyLetter || 'Tap "Write letter" to generate your calm morning briefing with 3 priority moves based on your real planner score, streak, and tasks.')}</div>
-        </div>
-        <div class="ps-row">
-          <button type="button" class="ps-btn primary" id="lt-apply">Send 3 priorities to Top 3</button>
-        </div>
-        <details style="margin-top:.3rem;">
+        <details style="margin-top:.2rem;">
           <summary style="cursor:pointer;font-size:.82rem;color:rgba(255,255,255,.78);font-weight:600;">Paste reply from Claude or ChatGPT (no API key needed)</summary>
           <div style="display:flex;flex-direction:column;gap:.45rem;margin-top:.55rem;">
             <textarea id="lt-paste" class="ps-textarea" rows="3" placeholder="Paste the reply containing 1. ... 2. ... 3. ..."></textarea>
@@ -1164,6 +1400,24 @@ function doPost(e) {
         </div>` : ''}
       </div>`;
 
+    const doOpen = () => {
+      const env = body.querySelector('#wax-env');
+      if (env) env.classList.add('opening');
+      playSfx('page');
+      setTimeout(() => {
+        plus.letterOpenedDate = tIso;
+        savePlus();
+        renderLetterTab(body, snap);
+      }, 360);
+    };
+    const wBtn = body.querySelector('#wax-open-btn'); if (wBtn) wBtn.onclick = doOpen;
+    const wPill = body.querySelector('#wax-open-pill'); if (wPill) wPill.onclick = doOpen;
+    body.querySelector('#lt-reseal').onclick = () => {
+      plus.letterOpenedDate = isOpened ? '' : tIso;
+      savePlus();
+      renderLetterTab(body, snap);
+    };
+
     body.querySelector('#lt-key').onchange = (e) => {
       plus.geminiKey = e.target.value.trim();
       savePlus();
@@ -1174,7 +1428,11 @@ function doPost(e) {
     };
     body.querySelector('#lt-gen').onclick = async () => {
       const out = body.querySelector('#lt-text');
-      const name = plus.userName || 'there';
+      if (!out) {
+        plus.letterOpenedDate = tIso;
+        savePlus();
+      }
+      const name = getDisplayName() || 'there';
       const fallbackTop3 = snap.top3Text.length === 3
         ? snap.top3Text
         : ['Finish your single highest-leverage task first', 'Move 30 minutes and hit your water goal', 'Clear tomorrow’s Top 3 before 10 PM'];
@@ -1182,13 +1440,14 @@ function doPost(e) {
       if (!plus.geminiKey) {
         plus.suggestedTop3 = fallbackTop3;
         plus.dailyLetter = `Good day, ${name}.\n\nYou are sitting at ${snap.score}/100 with a ${snap.streak}-day streak. Protect your quiet focus window before reacting to anything else.\n\n1. ${fallbackTop3[0]}\n2. ${fallbackTop3[1]}\n3. ${fallbackTop3[2]}`;
+        plus.letterOpenedDate = tIso;
         savePlus();
-        out.textContent = plus.dailyLetter;
+        renderLetterTab(body, snap);
         toast('Morning letter ready.');
         return;
       }
 
-      out.textContent = 'Writing your morning letter...';
+      if (out) out.textContent = 'Writing your morning letter...';
       try {
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(plus.geminiKey)}`,
@@ -1227,18 +1486,15 @@ function doPost(e) {
       body.querySelector('#lt-text').textContent = pasted;
       toast(lines.length >= 3 ? 'Letter saved & 3 tasks extracted.' : 'Letter saved.');
     };
-    body.querySelector('#lt-apply').onclick = () => {
-      const picks = plus.suggestedTop3 && plus.suggestedTop3.length === 3 ? plus.suggestedTop3 : [];
-      if (!picks.length) {
-        toast('Write a letter first.');
-        return;
-      }
+    const applyBtn = body.querySelector('#lt-apply');
+    if (applyBtn) applyBtn.onclick = () => {
+      const usePicks = plus.suggestedTop3 && plus.suggestedTop3.length === 3 ? plus.suggestedTop3 : picks;
       const key = getCoreKey();
       const S = readCore();
       if (!S || !S.days) return;
       const t = todayIso();
       S.days[t] = S.days[t] || { h: {}, t: [0, 0, 0], x: ['', '', ''] };
-      S.days[t].x = picks.slice(0, 3);
+      S.days[t].x = usePicks.slice(0, 3);
       localStorage.setItem(key, JSON.stringify(S));
       toast('Updated Top 3 — refreshing...');
       setTimeout(() => location.reload(), 400);
@@ -1369,14 +1625,21 @@ function doPost(e) {
           <button type="button" class="ps-btn accent" id="vb-add">Add vision card</button>
         </div>
       </div>
+      <div class="vb-filters">
+        <button type="button" class="ps-btn ${visionCatFilter === 'all' ? 'active' : ''}" data-vbf="all">All (${(plus.visionCards || []).length})</button>
+        ${VISION_CATS.map((c) => `<button type="button" class="ps-btn ${visionCatFilter === c.id ? 'active' : ''}" data-vbf="${c.id}">${esc(c.label)}</button>`).join('')}
+      </div>
       <div class="ps-vision-grid">
         ${(plus.visionCards || [])
-          .map((v, i) => {
+          .map((v, i) => ({ v, i }))
+          .filter(({ v }) => visionCatFilter === 'all' || v.cat === visionCatFilter)
+          .map(({ v, i }) => {
             const cat = VISION_CATS.find((c) => c.id === v.cat) || VISION_CATS[0];
             return `<div class="ps-vision-card">
               ${v.img ? `<img src="${v.img}" class="ps-vision-bg" alt="">` : ''}
               <div class="ps-vision-scrim"></div>
               <img src="${PIX}${cat.icon}" class="ps-vision-icon" alt="">
+              <span class="vb-pill">${esc(cat.label)}</span>
               <button type="button" class="ps-vision-del" data-vbdel="${i}" aria-label="Remove">&times;</button>
               <div class="ps-vision-meta">
                 <strong style="font-size:1.02rem;display:block;">${esc(v.title)}</strong>
@@ -1384,8 +1647,12 @@ function doPost(e) {
               </div>
             </div>`;
           })
-          .join('')}
+          .join('') || '<div class="ps-card" style="grid-column:1/-1;text-align:center;"><span class="ps-sub">No vision cards in this category yet.</span></div>'}
       </div>`;
+
+    cb.querySelectorAll('[data-vbf]').forEach((b) => {
+      b.onclick = () => { visionCatFilter = b.dataset.vbf; renderVisionClub(cb); };
+    });
 
     let pendingImg = '';
     cb.querySelector('#vb-img').onchange = (e) => {
@@ -1415,47 +1682,47 @@ function doPost(e) {
 
   function renderFamilyClub(cb) {
     const fd = plus.familyDraft;
-    const message = fd.text || `Dear ${fd.to || 'Family'},\n\nWishing you a joyful ${fd.occasion || 'day'}. ${fd.note || 'Thank you for everything you do.'}\n\nWith love,\n${plus.userName || 'Me'}`;
+    const th = FAMILY_THEMES.find((t) => t.id === familyThemeId) || FAMILY_THEMES[0];
+    const sender = getDisplayName() || 'Me';
+    const message = fd.text || `Dear ${fd.to || 'Family'},\n\nWishing you a joyful ${fd.occasion || 'day'}. ${fd.note || 'Thank you for everything you do.'}\n\nWith love,\n${sender}`;
     cb.innerHTML = `
       <div class="ps-card">
         <h3>Family Cards Plus</h3>
         <div class="ps-grid-3">
           <input id="fm-to" class="ps-input" value="${esc(fd.to)}" placeholder="To">
-          <select id="fm-occ" class="ps-select">${['Birthday', 'Anniversary', 'Thank You', 'New Year', 'Proud of You'].map((o) => `<option ${fd.occasion === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+          <select id="fm-occ" class="ps-select">${['Birthday', 'Anniversary', 'Thank You', 'New Year 2027', 'Proud of You', 'Encouragement'].map((o) => `<option ${fd.occasion === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
           <input id="fm-note" class="ps-input" value="${esc(fd.note)}" placeholder="Personal memory or line">
+        </div>
+        <div class="fm-themes">
+          ${FAMILY_THEMES.map((t) => `<button type="button" class="ps-btn ${t.id === th.id ? 'active' : ''}" data-fmt="${t.id}" style="padding:.28rem .68rem;font-size:.76rem;">${esc(t.label)}</button>`).join('')}
         </div>
         <div class="ps-row">
           <button type="button" class="ps-btn accent" id="fm-write">Generate card</button>
-          <button type="button" class="ps-btn primary" id="fm-dl">Download PNG card</button>
+          <button type="button" class="ps-btn primary" id="fm-dl">Download PNG</button>
+          <button type="button" class="ps-btn" id="fm-copy">Copy text</button>
+          <button type="button" class="ps-btn" id="fm-share">Share</button>
         </div>
-        <div class="ps-family-preview" id="fm-prev">${esc(message)}</div>
+        <div class="ps-family-preview" id="fm-prev" style="background:linear-gradient(145deg,${th.bg0},${th.bg1});border-color:${th.border};color:${th.text};">${esc(message)}</div>
       </div>`;
 
-    cb.querySelector('#fm-write').onclick = () => {
-      fd.to = cb.querySelector('#fm-to').value.trim();
-      fd.occasion = cb.querySelector('#fm-occ').value;
-      fd.note = cb.querySelector('#fm-note').value.trim();
-      fd.text = `Dear ${fd.to || 'Family'},\n\nWishing you a warm, unforgettable ${fd.occasion}. ${fd.note || 'So grateful to have you in my corner.'}\n\nWith love,\n${plus.userName || 'Me'}`;
-      savePlus();
-      cb.querySelector('#fm-prev').textContent = fd.text;
-    };
-    cb.querySelector('#fm-dl').onclick = () => {
+    const buildCanvas = () => {
       const text = cb.querySelector('#fm-prev').textContent;
       const cv = document.createElement('canvas');
       cv.width = 1080;
       cv.height = 720;
       const x = cv.getContext('2d');
       const g = x.createLinearGradient(0, 0, 1080, 720);
-      g.addColorStop(0, '#101836');
-      g.addColorStop(1, '#2a1f3d');
+      g.addColorStop(0, th.bg0);
+      g.addColorStop(1, th.bg1);
       x.fillStyle = g;
       x.fillRect(0, 0, 1080, 720);
-      x.strokeStyle = 'rgba(255,220,170,0.45)';
+      x.strokeStyle = th.border;
       x.lineWidth = 4;
       x.strokeRect(44, 44, 992, 632);
-      x.fillStyle = '#fff5e4';
-      x.font = 'bold 36px Georgia, serif';
+      x.fillStyle = th.accent;
+      x.font = 'bold 34px Georgia, serif';
       x.fillText(fd.occasion || 'Family Card', 92, 130);
+      x.fillStyle = th.text;
       x.font = '30px Georgia, serif';
       const maxW = 896;
       let y = 210;
@@ -1474,9 +1741,40 @@ function doPost(e) {
         });
         if (line) { x.fillText(line, 92, y); y += 46; }
       });
+      return cv;
+    };
+
+    cb.querySelectorAll('[data-fmt]').forEach((b) => {
+      b.onclick = () => { familyThemeId = b.dataset.fmt; renderFamilyClub(cb); };
+    });
+    cb.querySelector('#fm-write').onclick = () => {
+      fd.to = cb.querySelector('#fm-to').value.trim();
+      fd.occasion = cb.querySelector('#fm-occ').value;
+      fd.note = cb.querySelector('#fm-note').value.trim();
+      fd.text = `Dear ${fd.to || 'Family'},\n\nWishing you a warm, unforgettable ${fd.occasion}. ${fd.note || 'So grateful to have you in my corner.'}\n\nWith love,\n${sender}`;
+      savePlus();
+      cb.querySelector('#fm-prev').textContent = fd.text;
+    };
+    cb.querySelector('#fm-copy').onclick = () => {
+      navigator.clipboard?.writeText(cb.querySelector('#fm-prev').textContent).then(() => toast('Card text copied!'), () => toast('Copy failed'));
+    };
+    cb.querySelector('#fm-share').onclick = async () => {
+      const txt = cb.querySelector('#fm-prev').textContent;
+      try {
+        const blob = await new Promise((res) => buildCanvas().toBlob(res, 'image/png'));
+        const file = blob ? new File([blob], `card-${(fd.to || 'family').toLowerCase().replace(/\s+/g, '-')}.png`, { type: 'image/png' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: fd.occasion || 'Family Card' });
+          return;
+        }
+        if (navigator.share) { await navigator.share({ title: fd.occasion || 'Family Card', text: txt }); return; }
+      } catch {}
+      navigator.clipboard?.writeText(txt).then(() => toast('Card copied to share!'), () => toast('Download PNG to share.'));
+    };
+    cb.querySelector('#fm-dl').onclick = () => {
       const a = document.createElement('a');
       a.download = `card-${(fd.to || 'family').toLowerCase().replace(/\s+/g, '-')}.png`;
-      a.href = cv.toDataURL('image/png');
+      a.href = buildCanvas().toDataURL('image/png');
       a.click();
       toast('Card downloaded as PNG.');
     };
@@ -2777,10 +3075,32 @@ function doPost(e) {
       }
     });
 
-    // Expose safe opener for debugging / quick access
+    // Expose single-source-of-truth theme & settings updater so Settings, More menu, Onboarding & Ctrl+K NEVER desync!
+    window.My27ApplyTheme = (patch = {}) => {
+      if (patch.world) {
+        plus.world = patch.world;
+        plus.customPhoto = '';
+        const w = WORLDS.find((x) => x.id === patch.world) || WORLDS[0];
+        const ck = getCoreKey();
+        const cd = readCore();
+        if (cd && cd.plan) { cd.plan.look = w.base; try { localStorage.setItem(ck, JSON.stringify(cd)); } catch {} }
+        if (window.My27Sound) window.My27Sound.play('worldShift');
+      }
+      if (patch.color) plus.color = patch.color;
+      if (patch.lettering) plus.lettering = patch.lettering;
+      if (patch.settings && typeof patch.settings === 'object') {
+        plus.settings = Object.assign(defaultSettings(), plus.settings || {}, patch.settings);
+      }
+      if (patch.userName !== undefined) plus.userName = patch.userName;
+      savePlus();
+      applyVisuals();
+      if (window.My27Sound?.syncSettings) window.My27Sound.syncSettings(cfg());
+      if (document.getElementById('plus-inline-strip')) renderInlineTrackers();
+      updateGoalPace();
+    };
     init3DTilt();
     maybeShowPinLock();
-    window.openPlusStudio = openStudio;
+    window.openPlusStudio = (tab) => openStudio(tab === 'settings' ? 'look' : tab);
     window.openPopUpBook = openPopUpBook;
   }
 

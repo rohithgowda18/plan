@@ -206,7 +206,7 @@
   function defaultFit() {
     return {
       gender: 'man', metal: 'obsidian', burn: 'orange', unit: 'kg', split: 'Arm day',
-      viewMode: typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'dual' : 'orbit',
+      viewMode: 'orbit',
       spin: false, barWeightKg: 20, barTargetKg: 60, restSec: 90, habitsOpen: true,
       customExercises: [], overrides: {}, logs: [], nutrition: {},
       coach: { name: '', clients: [{ id: 'c1', name: 'Arjun', sets: 14, adhere: 92 }, { id: 'c2', name: 'Maya', sets: 11, adhere: 84 }] },
@@ -510,8 +510,7 @@
   function sync3D(stats) {
     if (!window.Fitness3D) return;
     const b = burnObj();
-    const isDesktop = window.innerWidth >= 1024;
-    const effMode = isDesktop && !activeGroup ? fit.viewMode : 'orbit';
+    const effMode = 'orbit';
     const scrub = scrubDayIdx >= 0 ? computeStatsForDay(scrubDayIdx) : null;
     window.Fitness3D.update({
       mode: effMode,
@@ -524,8 +523,24 @@
       highlightSub: rightTab === 'detail' ? activeSub : null,
     });
     const backBtn = document.getElementById('fit-back-dual');
-    if (backBtn) backBtn.hidden = !(rightTab === 'detail' && isDesktop);
+    if (backBtn) backBtn.hidden = !(rightTab === 'detail');
     positionWeakCallout(stats);
+  }
+
+  function getRingName() {
+    try {
+      const prof = JSON.parse(localStorage.getItem('my_2027_profile_v1') || '{}');
+      const plus = JSON.parse(localStorage.getItem('my_2027_plus_v2') || '{}');
+      const raw = String(prof.name || plus.userName || '').trim();
+      return raw ? raw.split(/\s+/)[0].slice(0, 10).toUpperCase() : 'YOU';
+    } catch { return 'YOU'; }
+  }
+
+  function splitForGroup(gId) {
+    if (['quads', 'hamstrings', 'glutes', 'calves', 'abs'].includes(gId)) return 'Legs & Core';
+    if (['chest', 'shoulders', 'triceps'].includes(gId)) return 'Push';
+    if (['back', 'biceps', 'forearms'].includes(gId)) return 'Pull';
+    return 'Full Body';
   }
 
   function positionWeakCallout(stats) {
@@ -539,17 +554,28 @@
     const pt = window.Fitness3D.getGroupScreenPos(gId);
     if (!pt || !g) { pill.hidden = true; line.hidden = true; return; }
     const v = Math.round((stats.grpSets[gId] || 0) * 10) / 10;
-    pill.innerHTML = `<i class="dot"></i><span>${esc(g.name)} · ${v} of ${g.target} sets</span>`;
+    pill.innerHTML = `<i class="dot"></i><span>${esc(g.name)} · ${v}/${g.target}</span><strong class="fit-do-it">Do it →</strong>`;
     const stage = document.querySelector('.fit-col-stage');
     const sr = stage ? stage.getBoundingClientRect() : { left: 260, right: window.innerWidth - 360, top: 80, bottom: window.innerHeight - 100 };
     const midX = (sr.left + sr.right) * 0.5;
-    const pillW = 166;
+    const pillW = 212;
     const px = midX - pillW * 0.5;
     const py = sr.top + 8;
     pill.style.left = Math.max(sr.left + 8, Math.min(sr.right - pillW - 8, px)) + 'px';
     pill.style.top = py + 'px';
     pill.hidden = false;
-    pill.onclick = () => openMuscleDetail(gId);
+    pill.onclick = (e) => {
+      if (e.target && e.target.closest('.fit-do-it')) {
+        fit.split = splitForGroup(gId);
+        rightTab = 'workout';
+        activeGroup = null; activeSub = null;
+        if (window.Fitness3D) window.Fitness3D.focusGroup(null);
+        saveFit(); renderAllUI();
+        toast(`Loaded ${fit.split} for ${g.name}`);
+        return;
+      }
+      openMuscleDetail(gId);
+    };
 
     const lx1 = parseFloat(pill.style.left) + pillW * 0.5;
     const ly1 = py + 32;
@@ -612,23 +638,27 @@
       const wEl = document.getElementById('when'), sEl = document.getElementById('say');
       if (wEl) savedWhenHtml = wEl.innerHTML;
       if (sEl) savedSayText = sEl.textContent;
-      app.dataset.prevPg = app.dataset.pg || 'day';
+      const curPg = app.dataset.pg || 'day';
+      if (['day', 'routine', 'life', 'year'].includes(curPg)) app.dataset.prevPg = curPg;
       app.dataset.pg = 'fitness';
       vf.hidden = false;
       buildStageOnce(vf);
       renderAllUI();
       window.scrollTo(0, 0);
     } else {
-      vf.hidden = true;
-      document.getElementById('fit-hover-tip').hidden = true;
-      const wc = document.getElementById('fit-weak-callout'); if (wc) wc.hidden = true;
-      const wl = document.getElementById('fit-weak-leader'); if (wl) wl.hidden = true;
-      if (prevSun != null) { window.SUN = prevSun; prevSun = null; }
-      window.Barbell3D?.dispose?.();
-      const wEl = document.getElementById('when'), sEl = document.getElementById('say');
-      if (wEl && savedWhenHtml) wEl.innerHTML = savedWhenHtml;
-      if (sEl && savedSayText) sEl.textContent = savedSayText;
-      app.dataset.pg = app.dataset.prevPg || 'day';
+      if (!vf.hidden || app.dataset.pg === 'fitness') {
+        vf.hidden = true;
+        const tip = document.getElementById('fit-hover-tip'); if (tip) tip.hidden = true;
+        const wc = document.getElementById('fit-weak-callout'); if (wc) wc.hidden = true;
+        const wl = document.getElementById('fit-weak-leader'); if (wl) wl.hidden = true;
+        if (prevSun != null) { window.SUN = prevSun; prevSun = null; }
+        window.Barbell3D?.dispose?.();
+        const wEl = document.getElementById('when'), sEl = document.getElementById('say');
+        if (wEl && savedWhenHtml) wEl.innerHTML = savedWhenHtml;
+        if (sEl && savedSayText) sEl.textContent = savedSayText;
+        const restore = ['day', 'routine', 'life', 'year'].includes(app.dataset.prevPg) ? app.dataset.prevPg : 'day';
+        app.dataset.pg = restore;
+      }
     }
   }
 
@@ -637,7 +667,6 @@
     activeGroup = gId;
     activeSub = subId || Object.keys(GROUPS[gId].subs)[0];
     rightTab = 'detail';
-    window.My27Sound?.play('muscleFocus');
     if (window.Fitness3D) window.Fitness3D.focusGroup(gId, activeSub);
     renderAllUI();
   }
@@ -651,11 +680,10 @@
     vf.innerHTML = `
       <aside class="fit-col-score" id="fit-score"></aside>
       <section class="fit-col-stage">
-        <button type="button" id="fit-back-dual" hidden>← Back to Front/Back</button>
+        <button type="button" id="fit-back-dual" hidden>← Full body</button>
         <div id="fit-3d-canvas-wrap"></div>
         <div class="fit-3d-loader" id="fit-3d-loader">Loading 3D anatomy…</div>
         <section class="g" id="fit-dock-bar"></section>
-        <div class="fit-scrub-bar" id="fit-scrub-bar"></div>
       </section>
       <section class="g fit-right-card">
         <nav class="fit-subnav" id="fit-subnav"></nav>
@@ -663,7 +691,7 @@
       </section>`;
 
     vf.querySelector('#fit-back-dual').onclick = () => {
-      activeGroup = null; activeSub = null; rightTab = 'workout'; fit.viewMode = 'dual'; saveFit();
+      activeGroup = null; activeSub = null; rightTab = 'workout'; fit.viewMode = 'orbit'; saveFit();
       if (window.Fitness3D) window.Fitness3D.focusGroup(null);
       renderAllUI();
     };
@@ -690,7 +718,7 @@
         onPick: (gId, subId) => openMuscleDetail(gId, subId),
       });
       window.Fitness3D.update({
-        mode: window.innerWidth >= 1024 ? fit.viewMode : 'orbit',
+        mode: 'orbit',
         metal: fit.metal, burnHex: b.hex, burnHiHex: b.hi,
         subSets: stats.subSets, subTargets: SUB_TARGETS, gender: fit.gender,
       });
@@ -785,6 +813,7 @@
             <i class="fr0"></i>
             <span class="fr2"><i class="fr1"></i></span>
             <b id="fit-score-num">0</b>
+            <em class="fit-ring-name" id="fit-ring-name">YOU</em>
           </div>
           <div class="fit-score-streak">
             <div class="fit-score-foot">
@@ -854,7 +883,23 @@
 
     const dial = sc.querySelector('#fit-hero-dial');
     if (dial) dial.style.setProperty('--fv', String(score));
-    const sNum = sc.querySelector('#fit-score-num'); if (sNum) sNum.textContent = String(score);
+    const sNum = sc.querySelector('#fit-score-num');
+    if (sNum) {
+      const from = Number(sNum.dataset.cur || 0);
+      sNum.dataset.cur = String(score);
+      if (from === score || matchMedia('(prefers-reduced-motion:reduce)').matches) {
+        sNum.textContent = String(score);
+      } else {
+        const t0 = performance.now();
+        const step = (now) => {
+          const u = Math.min(1, (now - t0) / 520);
+          sNum.textContent = String(Math.round(from + (score - from) * (1 - Math.pow(1 - u, 3))));
+          if (u < 1 && sNum.dataset.cur === String(score)) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+    }
+    const rNm = sc.querySelector('#fit-ring-name'); if (rNm) rNm.textContent = getRingName();
     const stNum = sc.querySelector('#fit-streak-num'); if (stNum) stNum.textContent = String(stats.streak);
     const wkNum = sc.querySelector('#fit-wksets-num'); if (wkNum) wkNum.textContent = String(stats.totalWkSets);
     const rb = sc.querySelector('#fit-rough-btn');
@@ -876,45 +921,34 @@
   function renderDockBar() {
     const bar = document.getElementById('fit-dock-bar');
     if (!bar) return;
+    const iso = todayIso();
+    const splitList = allEx().filter((e) => (e.split || []).includes(fit.split));
+    const totSets = splitList.reduce((s, e) => s + Math.min(4, getCfg(e).sets), 0);
+    const doneSets = splitList.reduce((s, e) => s + Math.min(4, fit.logs.filter((l) => l.date === iso && l.exId === e.id).length), 0);
     bar.innerHTML = `
       <div class="fit-dock-grp">
-        <button type="button" class="fit-cam-btn ${fit.viewMode === 'dual' && !activeGroup ? 'active' : ''}" data-vmode="dual">Dual</button>
-        <button type="button" class="fit-cam-btn ${fit.viewMode === 'orbit' || activeGroup ? 'active' : ''}" data-vmode="orbit">360°</button>
         <button type="button" class="fit-cam-btn ${fit.spin ? 'active' : ''}" id="fd-spin">Spin</button>
-      </div>
-      <span class="fit-dock-sep" aria-hidden="true"></span>
-      <div class="fit-dock-grp" aria-label="Body metal finish">
-        ${METALS.map((m) => `<button type="button" class="fit-bead ${fit.metal === m.id ? 'active' : ''}" data-met="${m.id}" style="background:${m.grad}" title="${m.name}" aria-label="${m.name}"></button>`).join('')}
-      </div>
-      <span class="fit-dock-sep" aria-hidden="true"></span>
-      <div class="fit-dock-grp" aria-label="Burn glow color">
-        ${BURNS.map((b) => `<button type="button" class="fit-glow-dot ${fit.burn === b.id ? 'active' : ''}" data-brn="${b.id}" style="background:${b.hex};--bd-glow:${b.glow}" title="${b.id}" aria-label="${b.id} glow"></button>`).join('')}
-      </div>
-      <span class="fit-dock-sep" aria-hidden="true"></span>
-      <div class="fit-dock-grp">
         <button type="button" class="fit-cam-btn ${fit.gender === 'man' ? 'active' : ''}" data-gen="man">M</button>
         <button type="button" class="fit-cam-btn ${fit.gender === 'woman' ? 'active' : ''}" data-gen="woman">W</button>
         <button type="button" class="fit-cam-btn" id="fd-unit">${fit.unit.toUpperCase()}</button>
         <button type="button" class="fit-cam-btn ${coolMode ? 'active' : ''}" id="fd-cool" title="72h live muscle cooling vs weekly">${coolMode ? '72h' : 'Wk'}</button>
         <button type="button" class="fit-cam-btn" id="fd-share" title="Export 1080×1920 Flex Card PNG">Share</button>
+      </div>
+      <div class="fit-mob-peek" id="fit-mob-peek">
+        <button type="button" id="fmp-log">${esc(fit.split)} · ${doneSets}/${totSets} sets ↓</button>
+        <button type="button" class="is-prot" id="fmp-prot">+30g Protein</button>
       </div>`;
 
-    bar.querySelectorAll('[data-vmode]').forEach((b) => {
-      b.onclick = () => {
-        fit.viewMode = b.dataset.vmode;
-        if (fit.viewMode === 'dual') { fit.spin = false; activeGroup = null; activeSub = null; if (rightTab === 'detail') rightTab = 'workout'; }
-        saveFit();
-        if (window.Fitness3D) { window.Fitness3D.focusGroup(null); window.Fitness3D.setMode(fit.viewMode); }
-        renderAllUI();
-      };
-    });
+    const mpLog = bar.querySelector('#fmp-log');
+    if (mpLog) mpLog.onclick = () => document.querySelector('.fit-right-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const mpProt = bar.querySelector('#fmp-prot');
+    if (mpProt) mpProt.onclick = () => document.getElementById('fp-inc')?.click();
+
     bar.querySelector('#fd-spin').onclick = () => {
       fit.spin = !fit.spin;
-      if (fit.spin) fit.viewMode = 'orbit';
+      fit.viewMode = 'orbit';
       saveFit(); sync3D(computeStats()); renderDockBar();
     };
-    bar.querySelectorAll('[data-met]').forEach((b) => { b.onclick = () => { fit.metal = b.dataset.met; window.My27Sound?.play('bead'); saveFit(); sync3D(computeStats()); renderDockBar(); }; });
-    bar.querySelectorAll('[data-brn]').forEach((b) => { b.onclick = () => { fit.burn = b.dataset.brn; window.My27Sound?.play('bead'); saveFit(); renderAllUI(); }; });
     bar.querySelectorAll('[data-gen]').forEach((b) => { b.onclick = () => { fit.gender = b.dataset.gen; saveFit(); sync3D(computeStats()); renderDockBar(); }; });
     bar.querySelector('#fd-unit').onclick = () => { fit.unit = fit.unit === 'kg' ? 'lb' : 'kg'; saveFit(); renderAllUI(); };
     bar.querySelector('#fd-cool').onclick = () => { coolMode = !coolMode; window.My27Sound?.play('tick'); toast(coolMode ? '72-hour live muscle cooling' : 'Weekly set volume glow'); renderAllUI(); };
@@ -1022,6 +1056,7 @@
   function renderWorkoutPanel(panel, core) {
     const iso = todayIso();
     const list = allEx().filter((e) => (e.split || []).includes(fit.split));
+    let nextMarked = false;
     panel.innerHTML = `
       <div class="fit-split-head">
         <select class="fit-split-select" id="fw-split" aria-label="Workout split">
@@ -1042,18 +1077,24 @@
         const pb = getPrevAndBest(ex.id);
         const est1rm = pb.bestToday || epley1RM(c.w, c.reps);
         return `<div class="fit-ex-card">
-          <div class="fit-ex-top">
-            <span class="fit-ex-name" data-eopen="${gId}" data-esub="${(ex.p && ex.p[0]) || ''}">${esc(ex.name)}${pb.isNewPr ? '<span class="fit-pr-badge">PR!</span>' : ''}${readyUp ? `<span class="fit-prog-chip">+${fmtW(stepW())}</span>` : ''}</span>
-            ${isEditing
-              ? `<span class="fit-wstep"><button type="button" data-wdec="${ex.id}">−</button><span>${fmtW(c.w)}</span><button type="button" data-winc="${ex.id}">+</button></span>`
-              : `<button type="button" class="fit-ex-wbtn" data-wedit="${ex.id}" title="Adjust weight">${fmtW(c.w)}</button>`}
-          </div>
-          <div class="fit-ex-prev">${pb.last ? `Prev: ${fmtW(pb.last.w)} × ${pb.last.reps}` : `Target: ${c.sets}×${c.reps}`} · 1RM ~${fmtW(est1rm)}</div>
-          <div class="fit-set-bubbles">
-            ${[...Array(Math.min(4, c.sets))].map((_, i) => {
-              const lg = doneLogs[i];
-              return `<button type="button" class="fit-set-b ${lg ? 'done' : ''} ${lg && lg.tag === 'W' ? 'tag-w' : ''} ${lg && lg.tag === 'D' ? 'tag-d' : ''} ${lg && lg.tag === 'S' ? 'tag-s' : ''}" data-eset="${ex.id}" data-eidx="${i}" title="Tap to toggle · Long-press / right-click for W/S/D">${lg ? `${lg.tag !== 'N' ? lg.tag : ''}${lg.reps}` : c.reps}</button>`;
-            }).join('')}
+          <div class="fit-ex-main">
+            <div class="fit-ex-left">
+              <span class="fit-ex-name" data-eopen="${gId}" data-esub="${(ex.p && ex.p[0]) || ''}">${esc(ex.name)}${pb.isNewPr ? '<span class="fit-pr-badge">PR!</span>' : ''}${readyUp ? `<span class="fit-prog-chip">+${fmtW(stepW())}</span>` : ''}</span>
+              <div class="fit-ex-sub">
+                ${isEditing
+                  ? `<span class="fit-wstep"><button type="button" data-wdec="${ex.id}">−</button><span>${fmtW(c.w)}</span><button type="button" data-winc="${ex.id}">+</button></span>`
+                  : `<button type="button" class="fit-ex-wbtn" data-wedit="${ex.id}" title="Adjust weight">${fmtW(c.w)}</button>`}
+                <span class="fit-ex-prev">${pb.last ? `Prev ${fmtW(pb.last.w)}×${pb.last.reps}` : `1RM ~${fmtW(est1rm)}`}</span>
+              </div>
+            </div>
+            <div class="fit-set-bubbles">
+              ${[...Array(Math.min(4, c.sets))].map((_, i) => {
+                const lg = doneLogs[i];
+                const isNext = !lg && !nextMarked;
+                if (isNext) nextMarked = true;
+                return `<button type="button" class="fit-set-b ${lg ? 'done' : ''} ${isNext ? 'is-next' : ''} ${lg && lg.tag === 'W' ? 'tag-w' : ''} ${lg && lg.tag === 'D' ? 'tag-d' : ''} ${lg && lg.tag === 'S' ? 'tag-s' : ''}" data-eset="${ex.id}" data-eidx="${i}" title="${isNext ? 'Next set — tap to log!' : 'Tap to toggle · Long-press / right-click for W/S/D'}">${lg ? `${lg.tag !== 'N' ? lg.tag : ''}${lg.reps}` : c.reps}</button>`;
+              }).join('')}
+            </div>
           </div>
         </div>`;
       }).join('')}
@@ -1135,6 +1176,13 @@
         if (!existing) {
           const pbBefore = getPrevAndBest(ex.id);
           const new1rm = epley1RM(c.w, c.reps);
+          // Circular touch ripple burst matching live interactive preview!
+          const rpl = document.createElement('span'); rpl.className = 'fit-tap-ripple';
+          const br = b.getBoundingClientRect();
+          rpl.style.left = (br.left + br.width / 2) + 'px';
+          rpl.style.top = (br.top + br.height / 2) + 'px';
+          document.body.appendChild(rpl);
+          setTimeout(() => rpl.remove(), 560);
           fit.logs.unshift({ id: 'lg_' + Date.now() + idx, date: iso, ts: Date.now(), exId: ex.id, name: ex.name, w: c.w, reps: c.reps, tag: 'N' });
           try { navigator.vibrate?.(14); } catch {}
           if (pbBefore.bestPrior > 0 && new1rm > pbBefore.bestPrior) {
@@ -1167,11 +1215,16 @@
   }
 
   function renderMusclesPanel(panel, stats) {
+    const wg = GROUPS[stats.weakId];
     panel.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.15rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin-bottom:.15rem;">
         <strong style="font-size:1rem;">All 11 Groups · 36 Sub-Muscles</strong>
         <span class="fit-hdr-pill">${stats.totalWkSets} sets</span>
       </div>
+      ${wg ? `<div class="fit-weak-banner">
+        <span>Next up: <strong>${esc(wg.name)}</strong> (${Math.round((stats.grpSets[stats.weakId] || 0) * 10) / 10}/${wg.target} sets)</span>
+        <button type="button" class="fit-do-it-btn" id="fm-do-it">Do it →</button>
+      </div>` : ''}
       ${Object.entries(GROUPS).map(([gId, g]) => {
         const v = Math.round((stats.grpSets[gId] || 0) * 10) / 10;
         const pct = Math.min(100, Math.round((v / g.target) * 100));
@@ -1190,6 +1243,14 @@
         </div>`;
       }).join('')}`;
     panel.querySelectorAll('[data-hmg]').forEach((r) => { r.onclick = () => openMuscleDetail(r.dataset.hmg); });
+    const doIt = panel.querySelector('#fm-do-it');
+    if (doIt && wg) doIt.onclick = () => {
+      fit.split = splitForGroup(stats.weakId);
+      rightTab = 'workout'; activeGroup = null; activeSub = null;
+      if (window.Fitness3D) window.Fitness3D.focusGroup(null);
+      saveFit(); renderAllUI();
+      toast(`Loaded ${fit.split} for ${wg.name}`);
+    };
     panel.querySelectorAll('[data-hmsub]').forEach((b) => {
       b.onclick = (e) => {
         e.stopPropagation();
@@ -1369,6 +1430,12 @@
       }
     });
     window.openFitnessStudio = () => setFitnessMode(true);
+    window.setFitnessMode = setFitnessMode;
+    document.addEventListener('click', (e) => {
+      if (fitActive && e.target.closest && e.target.closest('#tabs button')) {
+        setFitnessMode(false);
+      }
+    }, true);
     window.My27FitRefresh = () => { fit = loadFit(); renderAllUI(); };
     window.My27FitSetStatus = (st) => {
       fit.dayStatus = fit.dayStatus || {};

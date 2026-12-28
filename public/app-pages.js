@@ -22,7 +22,7 @@
   function getPlus() {
     const p = loadJson(PLUS_KEY, {});
     p.settings = Object.assign({
-      sound: false, soundVol: 0.9, soundTheme: 'glass',
+      sound: false, soundVol: 0.72, soundTheme: 'glass',
       music: false, musicVol: 0.72, musicTune: 'auto',
       ambient: 'off', ambientVol: 0.5,
       haptics: true, liveSky: false,
@@ -150,14 +150,18 @@
     if (!app) return;
     const vs = ensurePage('vSettings');
     const vp = ensurePage('vProfile');
+    const vf = document.getElementById('vFitness');
+    const vr = document.getElementById('vRoutine');
     const sayEl = document.getElementById('say');
 
     if (page === 'settings' || page === 'profile') {
-      if (app.dataset.pg !== 'settings' && app.dataset.pg !== 'profile') lastNonPage = app.dataset.pg || 'day';
-      // Cleanly hide fitness 3D / barbell loops while on Settings/Profile
+      const curPg = app.dataset.pg || 'day';
+      if (!['settings', 'profile'].includes(curPg)) lastNonPage = curPg;
       window.Barbell3D?.dispose?.();
-      const vf = document.getElementById('vFitness'); if (vf) vf.hidden = true;
-      const vr = document.getElementById('vRoutine'); if (vr) vr.hidden = true;
+      if (vf) vf.hidden = true;
+      if (vr) vr.hidden = true;
+      const wc = document.getElementById('fit-weak-callout'); if (wc) wc.hidden = true;
+      const wl = document.getElementById('fit-weak-leader'); if (wl) wl.hidden = true;
       app.dataset.pg = page;
       vs.hidden = page !== 'settings';
       vp.hidden = page !== 'profile';
@@ -168,13 +172,26 @@
       window.scrollTo(0, 0);
     } else if (page === 'fitness') {
       vs.hidden = true; vp.hidden = true;
+      if (vr) vr.hidden = true;
       activePage = 'fitness';
-      window.openFitnessStudio?.();
-    } else {
+      window.setFitnessMode ? window.setFitnessMode(true) : window.openFitnessStudio?.();
+      window.scrollTo(0, 0);
+    } else if (page === 'routine') {
       vs.hidden = true; vp.hidden = true;
-      activePage = 'planner';
-      document.querySelector('#fit-mode-pill button[data-fmode="planner"]')?.click();
-      if (lastNonPage === 'routine') document.getElementById('rt-tab-btn')?.click();
+      window.setFitnessMode?.(false);
+      document.getElementById('rt-tab-btn')?.click();
+      activePage = 'routine';
+      window.scrollTo(0, 0);
+    } else if (page === 'life' || page === 'year' || page === 'day' || page === 'planner') {
+      vs.hidden = true; vp.hidden = true;
+      if (vr) vr.hidden = true;
+      window.setFitnessMode?.(false);
+      const targetTab = page === 'life' ? 'life' : page === 'year' ? 'year' : 'day';
+      const tabBtns = [...document.querySelectorAll('#tabs button:not(#rt-tab-btn)')];
+      const match = tabBtns.find((b) => new RegExp(targetTab === 'day' ? 'today' : targetTab === 'year' ? '2027' : 'life', 'i').test(b.textContent || ''));
+      if (match) match.click();
+      activePage = targetTab;
+      window.scrollTo(0, 0);
     }
     syncMobNav();
   }
@@ -332,6 +349,18 @@
           <div class="ap-row-txt"><strong>Performance Mode</strong><small>Pick Battery Saver on older phones</small></div>
           <div class="ap-chips">${[['full','Full 3D'],['auto','Balanced'],['calm','Battery Saver']].map(([id, lbl]) => `<button type="button" class="ap-chip ${(s.perf || 'auto') === id ? 'on' : ''}" data-apperf="${id}">${lbl}</button>`).join('')}</div>
         </div>
+        <div class="ap-row">
+          <div class="ap-row-txt"><strong>Glass Material</strong><small>Change how translucent cards look</small></div>
+          <div class="ap-chips">${[['crystal','Crystal'],['frosted','Frosted'],['obsidian','Obsidian']].map(([id, lbl]) => `<button type="button" class="ap-chip ${(s.glass || 'crystal') === id ? 'on' : ''}" data-apglass="${id}">${lbl}</button>`).join('')}</div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-row-txt"><strong>Card Corners</strong><small>Sharp, balanced or pillowy rounded corners</small></div>
+          <div class="ap-chips">${[['sharp','Sharp'],['rounded','Rounded'],['pillow','Pillow']].map(([id, lbl]) => `<button type="button" class="ap-chip ${(s.corners || 'rounded') === id ? 'on' : ''}" data-apcorn="${id}">${lbl}</button>`).join('')}</div>
+        </div>
+        <div class="ap-row">
+          <div class="ap-row-txt"><strong>3D Card Tilt</strong><small>Subtle hover/drag tilt on cards</small></div>
+          <div class="ap-chips">${[['off','Off'],['subtle','Subtle'],['deep','Deep']].map(([id, lbl]) => `<button type="button" class="ap-chip ${(s.tilt || 'subtle') === id ? 'on' : ''}" data-aptilt="${id}">${lbl}</button>`).join('')}</div>
+        </div>
       </div>
 
       <!-- Daily Goals & Routine -->
@@ -381,7 +410,10 @@
       window.My27Sound?.syncSettings(cur.settings);
     };
 
-    el.querySelector('#ap-set-back').onclick = () => setPage(lastNonPage === 'fitness' ? 'fitness' : 'planner');
+    el.querySelector('#ap-set-back').onclick = () => {
+      const dest = ['day', 'routine', 'life', 'year', 'fitness'].includes(lastNonPage) ? lastNonPage : 'day';
+      setPage(dest);
+    };
     el.querySelector('#ap-open-profile').onclick = () => setPage('profile');
 
     el.querySelector('#ap-tog-music').onclick = () => {
@@ -424,25 +456,49 @@
 
     el.querySelectorAll('[data-apw]').forEach((b) => {
       b.onclick = () => {
-        const cur = getPlus(); cur.world = b.dataset.apw; saveJson(PLUS_KEY, cur);
-        window.LOOK = ['aurora','ocean','sakura'].includes(cur.world) ? 'night' : cur.world;
-        document.body.dataset.plusWorld = ['aurora','ocean','sakura'].includes(cur.world) ? cur.world : '';
-        window.My27Sound?.play('worldShift');
+        if (window.My27ApplyTheme) window.My27ApplyTheme({ world: b.dataset.apw });
+        else {
+          const cur = getPlus(); cur.world = b.dataset.apw; saveJson(PLUS_KEY, cur);
+          window.LOOK = ['aurora','ocean','sakura'].includes(cur.world) ? 'night' : cur.world;
+        }
+        toast(`Scene: ${b.textContent}`);
         renderSettingsPage(el);
       };
     });
     el.querySelectorAll('[data-apc]').forEach((b) => {
       b.onclick = () => {
-        const cur = getPlus(); cur.color = b.dataset.apc; saveJson(PLUS_KEY, cur);
-        toast('Color saved — refresh or reopen Look to preview full ring theme');
+        if (window.My27ApplyTheme) window.My27ApplyTheme({ color: b.dataset.apc });
+        else { const cur = getPlus(); cur.color = b.dataset.apc; saveJson(PLUS_KEY, cur); }
         window.My27Sound?.play('bead');
+        toast(`Accent: ${b.dataset.apc}`);
         renderSettingsPage(el);
       };
     });
     el.querySelectorAll('[data-apperf]').forEach((b) => {
       b.onclick = () => {
         patchS({ perf: b.dataset.apperf });
-        document.body.dataset.psPerf = b.dataset.apperf;
+        window.My27ApplyTheme?.({ settings: { perf: b.dataset.apperf } });
+        renderSettingsPage(el);
+      };
+    });
+    el.querySelectorAll('[data-apglass]').forEach((b) => {
+      b.onclick = () => {
+        patchS({ glass: b.dataset.apglass });
+        window.My27ApplyTheme?.({ settings: { glass: b.dataset.apglass } });
+        renderSettingsPage(el);
+      };
+    });
+    el.querySelectorAll('[data-apcorn]').forEach((b) => {
+      b.onclick = () => {
+        patchS({ corners: b.dataset.apcorn });
+        window.My27ApplyTheme?.({ settings: { corners: b.dataset.apcorn } });
+        renderSettingsPage(el);
+      };
+    });
+    el.querySelectorAll('[data-aptilt]').forEach((b) => {
+      b.onclick = () => {
+        patchS({ tilt: b.dataset.aptilt });
+        window.My27ApplyTheme?.({ settings: { tilt: b.dataset.aptilt } });
         renderSettingsPage(el);
       };
     });
@@ -658,10 +714,11 @@
     nav.id = 'mob-nav';
     nav.setAttribute('aria-label', 'App navigation');
     nav.innerHTML = `
-      <button type="button" data-mnav="planner" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Planner</span></button>
-      <button type="button" data-mnav="fitness"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg><span>Fitness</span></button>
-      <button type="button" data-mnav="profile"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg><span>Profile</span></button>
-      <button type="button" data-mnav="settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg><span>Settings</span></button>`;
+      <button type="button" data-mnav="day" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Today</span></button>
+      <button type="button" data-mnav="routine"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Routine</span></button>
+      <button type="button" data-mnav="life"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg><span>Life</span></button>
+      <button type="button" data-mnav="year"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20l6-10 4 6 3-4 5 8H3z"/></svg><span>My 2027</span></button>
+      <button type="button" data-mnav="fitness"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg><span>Fitness</span></button>`;
     document.body.appendChild(nav);
     nav.querySelectorAll('[data-mnav]').forEach((b) => {
       b.onclick = () => {
@@ -674,7 +731,7 @@
   function syncMobNav() {
     const app = document.getElementById('app');
     const pg = app?.dataset.pg || 'day';
-    const cur = pg === 'settings' ? 'settings' : pg === 'profile' ? 'profile' : pg === 'fitness' ? 'fitness' : 'planner';
+    const cur = ['routine','life','year','fitness','settings','profile'].includes(pg) ? pg : 'day';
     document.querySelectorAll('#mob-nav button').forEach((b) => b.classList.toggle('on', b.dataset.mnav === cur));
     document.getElementById('hdr-settings-btn')?.classList.toggle('is-on', cur === 'settings' || cur === 'profile');
   }

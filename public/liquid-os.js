@@ -102,8 +102,8 @@
     // World switcher: "world sakura", "world alpine"
     const wlm = txt.match(/(?:world|theme|look)\s+(night|alpine|sakura|aurora|ocean|desert)/);
     if (wlm) {
-      window.LOOK = wlm[1];
-      window.My27Sound?.play('worldShift');
+      if (window.My27ApplyTheme) window.My27ApplyTheme({ world: wlm[1] });
+      else { window.LOOK = wlm[1]; window.My27Sound?.play('worldShift'); }
       toast(`World switched to ${wlm[1]}`);
       return true;
     }

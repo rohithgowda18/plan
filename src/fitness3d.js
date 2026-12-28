@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 
 // Flagship PBR metal finishes (default Obsidian Titanium = sculpted high-contrast gunmetal!)
 const METAL_PBR = {
-  obsidian: { color: 0x3a424d, metalness: 0.88, roughness: 0.28, clearcoat: 0.72, clearcoatRoughness: 0.22 },
+  obsidian: { color: 0x161a22, metalness: 0.92, roughness: 0.22, clearcoat: 0.92, clearcoatRoughness: 0.14 },
   steel:    { color: 0x8ea0b5, metalness: 0.92, roughness: 0.25, clearcoat: 0.56, clearcoatRoughness: 0.21 },
   gold:     { color: 0xd9a438, metalness: 0.96, roughness: 0.22, clearcoat: 0.65, clearcoatRoughness: 0.18 },
   rose:     { color: 0xc98890, metalness: 0.92, roughness: 0.24, clearcoat: 0.58, clearcoatRoughness: 0.20 },
@@ -272,9 +272,9 @@ const SUB_CAMERA = {
 
 const FULL_CAMERA = {
   dual:  { pos: [0, 1.00, 3.65],    tgt: [0, 0.98, 0] },
-  front: { pos: [0, 1.02, 3.25],    tgt: [0, 0.98, 0] },
-  back:  { pos: [0, 1.02, -3.25],   tgt: [0, 0.98, 0] },
-  iso:   { pos: [0.76, 1.10, 3.18], tgt: [0, 0.98, 0] },
+  front: { pos: [0, 0.99, 2.95],    tgt: [0, 0.97, 0] },
+  back:  { pos: [0, 0.99, -2.95],   tgt: [0, 0.97, 0] },
+  iso:   { pos: [0.38, 1.02, 2.96], tgt: [0, 0.97, 0] },
 };
 
 const DUAL_OFFSET_X = 0.48;
@@ -485,7 +485,7 @@ class Fitness3DEngine {
     this.pulseMap = {};     // { [subId]: { t0, weight } } for 450ms set-ignition wave!
 
     this.state = {
-      mode: typeof window !== 'undefined' && window.innerWidth >= 1024 ? 'dual' : 'orbit',
+      mode: 'orbit',
       metal: 'obsidian',
       burnHex: '#ff6a00',
       burnHiHex: '#fff2b2',
@@ -828,6 +828,7 @@ class Fitness3DEngine {
       this.applyLayout();
       this.applyGender();
       this.applyMaterials();
+      this.resize();
       if (this.onReadyCb) this.onReadyCb();
     } catch (err) {
       this.loading = false;
@@ -912,14 +913,15 @@ class Fitness3DEngine {
       const inFocus = !focusGrp || grp === focusGrp;
       const isHighlight = hlSub && subId === hlSub;
 
-      // Check 450ms molten set-ignition wave
+      // Check 680ms white-hot gold -> molten orange-crimson set-ignition wave!
       let pulse = 0;
       const pm = this.pulseMap[subId];
       if (pm) {
         const dt = now - pm.t0;
-        if (dt < 450) pulse = Math.pow(1 - dt / 450, 1.6) * pm.weight;
+        if (dt < 680) pulse = Math.pow(1 - dt / 680, 1.45) * pm.weight;
         else delete this.pulseMap[subId];
       }
+      const whiteHot = new THREE.Color('#fff3cc');
 
       const mat = meshes[0].material;
       mat.metalness = mp.metalness;
@@ -957,16 +959,16 @@ class Fitness3DEngine {
         const hrsAgo = lastTs > 0 ? Math.max(0, (now - lastTs) / 3600000) : 999;
         const heat = hrsAgo < 24 ? 1.0 : hrsAgo < 48 ? (0.72 - ((hrsAgo - 24) / 24) * 0.34) : hrsAgo < 72 ? (0.34 - ((hrsAgo - 48) / 24) * 0.24) : 0.0;
         if (heat > 0.03 || pulse > 0.02) {
-          const hot = burnCol.clone().lerp(burnHi, heat * 0.16 + pulse * 0.22);
-          mat.color.copy(baseCol).lerp(burnCol.clone().multiplyScalar(0.46), Math.min(0.92, heat * 0.85 + pulse * 0.25));
-          mat.metalness = Math.min(0.58, mp.metalness);
-          mat.roughness = Math.max(0.24, mp.roughness - 0.02);
-          mat.clearcoat = 0.48;
+          const hot = burnCol.clone().lerp(burnHi, heat * 0.16).lerp(whiteHot, Math.min(0.86, pulse * 0.85));
+          mat.color.copy(baseCol).lerp(burnCol.clone().multiplyScalar(0.52), Math.min(0.95, heat * 0.85 + pulse * 0.35));
+          mat.metalness = Math.min(0.54, mp.metalness);
+          mat.roughness = Math.max(0.22, mp.roughness - 0.03);
+          mat.clearcoat = 0.56;
           mat.emissive.copy(hot);
-          mat.emissiveIntensity = (heat * 1.18) + pulse * 1.1;
-          haloPower = calm ? 0 : (heat * 0.85) + pulse * 0.65;
-          if (mat.userData.rimUniform) mat.userData.rimUniform.value.copy(burnCol);
-          if (mat.userData.rimStrength) mat.userData.rimStrength.value = 0.45 + heat * 0.35;
+          mat.emissiveIntensity = (heat * 1.18) + pulse * 2.25;
+          haloPower = calm ? 0 : (heat * 0.85) + pulse * 1.25;
+          if (mat.userData.rimUniform) mat.userData.rimUniform.value.copy(pulse > 0.25 ? whiteHot : burnCol);
+          if (mat.userData.rimStrength) mat.userData.rimStrength.value = 0.48 + heat * 0.35 + pulse * 0.6;
         } else {
           mat.color.copy(baseCol);
           mat.emissive.setHex(0x000000);
@@ -976,16 +978,16 @@ class Fitness3DEngine {
         }
       } else if (sets > 0 || pulse > 0.02) {
         const effRatio = Math.min(1, ratio);
-        const hot = burnCol.clone().lerp(burnHi, effRatio * 0.06 + pulse * 0.14);
-        mat.color.copy(baseCol).lerp(burnCol.clone().multiplyScalar(0.44), Math.min(0.92, 0.62 + effRatio * 0.28 + pulse * 0.2));
-        mat.metalness = Math.min(0.56, mp.metalness);
-        mat.roughness = Math.max(0.24, mp.roughness - 0.02);
-        mat.clearcoat = 0.48;
+        const hot = burnCol.clone().lerp(burnHi, effRatio * 0.08).lerp(whiteHot, Math.min(0.86, pulse * 0.85));
+        mat.color.copy(baseCol).lerp(burnCol.clone().multiplyScalar(0.5), Math.min(0.95, 0.64 + effRatio * 0.28 + pulse * 0.3));
+        mat.metalness = Math.min(0.52, mp.metalness);
+        mat.roughness = Math.max(0.22, mp.roughness - 0.03);
+        mat.clearcoat = 0.56;
         mat.emissive.copy(hot);
-        mat.emissiveIntensity = (0.62 + effRatio * 0.72) + pulse * 1.15;
-        haloPower = calm ? 0 : (0.42 + effRatio * 0.55) + pulse * 0.7;
-        if (mat.userData.rimUniform) mat.userData.rimUniform.value.copy(burnCol);
-        if (mat.userData.rimStrength) mat.userData.rimStrength.value = 0.52 + effRatio * 0.28;
+        mat.emissiveIntensity = (0.64 + effRatio * 0.72) + pulse * 2.25;
+        haloPower = calm ? 0 : (0.44 + effRatio * 0.55) + pulse * 1.3;
+        if (mat.userData.rimUniform) mat.userData.rimUniform.value.copy(pulse > 0.25 ? whiteHot : burnCol);
+        if (mat.userData.rimStrength) mat.userData.rimStrength.value = 0.54 + effRatio * 0.28 + pulse * 0.6;
       } else {
         mat.color.copy(baseCol).multiplyScalar(focusGrp ? 0.78 : 1.0);
         mat.emissive.setHex(0x000000);
@@ -1102,9 +1104,21 @@ class Fitness3DEngine {
     if (!this.container || !this.renderer || !this.camera) return;
     const w = Math.max(180, this.container.clientWidth);
     const h = Math.max(220, this.container.clientHeight);
-    this.camera.aspect = w / h;
+    const aspect = w / h;
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    // Keep the full 1.92m body big & 100% head-to-toe visible on every portrait phone & wide desktop!
+    if (!this.state.focusGroup && this.state.mode !== 'dual' && this.controls) {
+      const vHalf = 1.06 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+      const hHalf = 0.52 / (Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5)) * Math.max(0.38, aspect));
+      const fitDist = Math.max(2.65, Math.min(4.6, Math.max(vHalf * 0.96, hHalf)));
+      const dir = this.camera.position.clone().sub(this.controls.target).normalize();
+      if (dir.lengthSq() > 0.01) {
+        this.camera.position.copy(this.controls.target).addScaledVector(dir, fitDist);
+        this.controls.update();
+      }
+    }
   }
 
   animate = () => {

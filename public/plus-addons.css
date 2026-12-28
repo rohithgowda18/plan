@@ -2332,3 +2332,245 @@ body[data-ps-rim="on"] .st3d-card::after {
 #wheel .hub circle {
   filter: drop-shadow(0 0 18px rgba(255, 177, 92, 0.28));
 }
+
+/* ============ WAX-SEAL MORNING LETTER ============ */
+.wax-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1.5rem 1rem 1.2rem;
+  border-radius: 1.35rem;
+  background: radial-gradient(ellipse at 50% 35%, rgba(255, 186, 108, 0.16), rgba(8, 12, 28, 0.45) 72%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.wax-env {
+  position: relative;
+  width: min(19.5rem, 88vw);
+  height: 11.4rem;
+  border-radius: 0.8rem;
+  background: linear-gradient(155deg, #fbf4e4, #e9dcc2 62%, #dcc9a8);
+  box-shadow: 0 1.4rem 3.2rem rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  perspective: 900px;
+  overflow: visible;
+  transition: transform 0.36s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.32s;
+}
+.wax-env.opening {
+  transform: translateY(-0.5rem) scale(1.03);
+  opacity: 0.82;
+}
+.wax-body {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.95rem;
+  background:
+    linear-gradient(33deg, rgba(160, 126, 80, 0.14) 50%, transparent 50.5%),
+    linear-gradient(-33deg, rgba(160, 126, 80, 0.14) 50%, transparent 50.5%);
+}
+.wax-to {
+  font: 600 0.78rem/1 Georgia, "Times New Roman", serif;
+  color: rgba(84, 62, 34, 0.78);
+  letter-spacing: 0.04em;
+}
+.wax-flap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 62%;
+  transform-origin: top center;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: linear-gradient(180deg, #fffaf0, #eadbc0);
+  box-shadow: 0 6px 14px rgba(80, 56, 26, 0.2);
+  border-top-left-radius: 0.8rem;
+  border-top-right-radius: 0.8rem;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
+}
+.wax-env.opening .wax-flap {
+  transform: rotateX(168deg);
+}
+.wax-seal {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  width: 3.35rem;
+  height: 3.35rem;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font: 700 1.05rem/1 Georgia, serif;
+  letter-spacing: -0.04em;
+  color: #fff2dc;
+  text-shadow: 0 1px 2px rgba(70, 22, 0, 0.65);
+  background: radial-gradient(circle at 32% 28%, #ffbe66, #eb6a1d 52%, #a83307);
+  box-shadow: 0 6px 16px rgba(90, 26, 0, 0.55), inset 0 2px 4px rgba(255, 232, 190, 0.55), inset 0 -3px 6px rgba(75, 16, 0, 0.45);
+  transition: transform 0.2s cubic-bezier(0.25, 1.4, 0.5, 1), box-shadow 0.2s;
+}
+.wax-seal:hover {
+  transform: translate(-50%, -50%) scale(1.09);
+  box-shadow: 0 8px 22px rgba(255, 110, 30, 0.55), inset 0 2px 4px rgba(255, 232, 190, 0.6);
+}
+.wax-env.opening .wax-seal {
+  transform: translate(-50%, -50%) scale(0.75);
+  opacity: 0;
+}
+.wax-tap-pill {
+  padding: 0.48rem 1.35rem;
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #161d36;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 0.14s;
+}
+.wax-tap-pill:active { transform: scale(0.95); }
+
+.wax-opened {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72rem;
+  padding: 1.05rem 1.15rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(155deg, rgba(255, 248, 232, 0.11), rgba(14, 20, 44, 0.58));
+  border: 1px solid rgba(255, 224, 178, 0.24);
+  animation: waxPop 0.34s cubic-bezier(0.2, 0.85, 0.25, 1) both;
+}
+@keyframes waxPop {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+}
+.wax-meta { font-size: 0.74rem; font-weight: 650; color: var(--p-s0); letter-spacing: 0.04em; text-transform: uppercase; }
+.wax-greet { margin: 0; font: 700 1.42rem/1.12 Georgia, "Times New Roman", serif; color: #fff6e6; }
+.wax-body-text { white-space: pre-wrap; line-height: 1.54; color: rgba(255, 255, 255, 0.92); font-size: 0.94rem; }
+.wax-lbl { display: block; font-size: 0.76rem; font-weight: 720; text-transform: uppercase; letter-spacing: 0.07em; color: rgba(255, 255, 255, 0.66); }
+.wax-cal, .wax-picks {
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 0.36rem;
+}
+.wax-cal-row { display: flex; gap: 0.6rem; font-size: 0.88rem; color: rgba(255, 255, 255, 0.9); }
+.wax-cal-row em { font-style: normal; font-weight: 700; color: #ffd49c; min-width: 4.8rem; font-variant-numeric: tabular-nums; }
+.wax-picks-h { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.wax-pick-row { display: flex; align-items: center; gap: 0.52rem; font-size: 0.92rem; font-weight: 600; color: #fff; }
+.wax-pick-row i {
+  font-style: normal;
+  width: 1.38rem;
+  height: 1.38rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #361700;
+  background: linear-gradient(145deg, #ffd89b, #ff8f3a);
+  flex: none;
+}
+
+/* ============ CHIEF OF STAFF BRIEF OS DASHBOARD ============ */
+.bo-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.68rem;
+}
+.bo-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1.2rem;
+  background: linear-gradient(160deg, rgba(16, 26, 46, 0.82), rgba(10, 16, 30, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.bo-stat small { font-size: 0.78rem; font-weight: 680; color: rgba(255, 255, 255, 0.68); }
+.bo-stat b { font: 800 2.08rem/1.05 ui-rounded, "SF Pro Rounded", system-ui, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.bo-stat b.is-green { color: #6ee7b7; }
+.bo-stat span { font-size: 0.76rem; color: rgba(255, 255, 255, 0.62); }
+.bo-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.68rem;
+}
+.bo-box {
+  padding: 0.72rem 0.85rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+}
+.bo-box strong { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.64); }
+.bo-line { display: flex; align-items: center; gap: 0.45rem; font-size: 0.82rem; color: rgba(255, 255, 255, 0.9); }
+.bo-line em {
+  font-style: normal;
+  font-size: 0.7rem;
+  font-weight: 760;
+  color: #6ee7b7;
+  min-width: 1.1rem;
+}
+.bo-line em.tm { color: #ffd49c; min-width: 4rem; font-variant-numeric: tabular-nums; }
+.bo-alert {
+  font-size: 0.8rem;
+  padding: 0.52rem 0.78rem;
+  border-radius: 0.85rem;
+  background: rgba(251, 146, 60, 0.14);
+  border: 1px solid rgba(251, 146, 60, 0.36);
+  color: #ffedd5;
+}
+.bo-list { display: flex; flex-direction: column; gap: 0.38rem; }
+.bo-done span { text-decoration: line-through; opacity: 0.52; }
+.bo-helpers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.52rem;
+}
+.bo-helper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.18rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s, transform 0.12s;
+}
+.bo-helper:hover { background: rgba(255, 255, 255, 0.13); border-color: rgba(110, 231, 183, 0.45); transform: translateY(-1px); }
+.bo-helper strong { font-size: 0.90rem; font-weight: 700; }
+.bo-helper span { font-size: 0.80rem; color: rgba(255, 255, 255, 0.72); line-height: 1.35; }
+.bo-helper em { font-style: normal; font-size: 0.76rem; font-weight: 700; color: #6ee7b7; margin-top: 0.15rem; }
+
+/* Vision Board Filters & Family Card Themes */
+.vb-filters, .fm-themes { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.vb-pill {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 3;
+  padding: 0.18rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 720;
+  background: rgba(8, 12, 28, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+@media (max-width: 680px) {
+  .bo-stats { grid-template-columns: 1fr; }
+  .bo-grid-2, .bo-helpers { grid-template-columns: 1fr; }
+}
