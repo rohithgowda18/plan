@@ -56,23 +56,29 @@
     const core = loadJson(coreKey(), {});
     const fit = loadJson(FIT_KEY, {});
     const iso = todayIso();
-    const days = core.days || {};
+    const days = core && typeof core.days === 'object' && core.days ? core.days : {};
     const today = days[iso] || { h: {}, t: [0,0,0], v: {} };
-    const v = today.v || {};
-    const goal = core.goal || {};
+    const v = today && typeof today.v === 'object' && today.v ? today.v : {};
+    const goal = core && typeof core.goal === 'object' && core.goal ? core.goal : {};
     const waterGoal = Number(goal.water || 8);
     const water = Number(v.water || 0);
     const sleep = Number(v.sleep || 0);
     const moved = Boolean(v.move) || Number(v.steps || 0) >= 8000;
-    const top3Done = (today.t || []).filter(Boolean).length;
+    const top3Arr = Array.isArray(today.t) ? today.t : Object.values(today.t || {});
+    const top3Done = top3Arr.filter(Boolean).length;
     const daysLogged = Object.keys(days).length;
-    const lifeObj = (core.life || {});
-    const lifeRated = Object.keys(lifeObj).filter((k) => Number(lifeObj[k]) > 0).length;
-    const goalsDone = (core.goals || []).filter((g) => Array.isArray(g.s) && g.s.every(Boolean)).length;
-    const score = Number(document.getElementById('sc')?.textContent || 0) || 0;
+    const lifeObj = core && typeof core.life === 'object' && core.life ? core.life : {};
+    const lifeKeys = Object.keys(lifeObj).sort();
+    const latestLife = lifeKeys.length ? lifeObj[lifeKeys[lifeKeys.length - 1]] : [];
+    const lifeRated = Array.isArray(latestLife)
+      ? latestLife.filter((x) => Number(x) > 0).length
+      : Object.values(lifeObj).filter((x) => Number(x) > 0).length;
+    const goalsList = Array.isArray(core.goals) ? core.goals : Object.values(core.goals || {});
+    const goalsDone = goalsList.filter((g) => Array.isArray(g) ? g.length > 0 && g.every(Boolean) : (g && Array.isArray(g.s) && g.s.every(Boolean))).length;
+    const score = Number((document.getElementById('dn') || document.getElementById('n') || document.getElementById('sc'))?.textContent || 0) || 0;
 
     // Fitness stats
-    const logs = (fit.logs || []).filter((l) => l.tag !== 'W');
+    const logs = (Array.isArray(fit.logs) ? fit.logs : []).filter((l) => l && l.tag !== 'W');
     const totalSets = logs.length;
     const tonnageKg = logs.reduce((s, l) => s + (Number(l.w) || 0) * (Number(l.reps) || 0), 0);
     const activeFitDays = new Set(logs.map((l) => l.date)).size;
@@ -167,8 +173,19 @@
       vp.hidden = page !== 'profile';
       if (sayEl) { sayEl.textContent = page === 'settings' ? 'Settings' : 'Profile'; sayEl.className = ''; }
       activePage = page;
-      if (page === 'settings') renderSettingsPage(vs);
-      else renderProfilePage(vp);
+      if (page === 'settings') {
+        try { renderSettingsPage(vs); } catch (err) {
+          console.error('[Settings render error]', err);
+          vs.innerHTML = `<div class="ap-wrap"><div class="ap-topbar"><button type="button" class="ap-back" id="ap-err-back">← Back</button><h2 class="ap-title">Settings</h2><span></span></div><div class="g no ap-card"><strong>Could not load settings</strong><small>${esc(err?.message || err)}</small></div></div>`;
+          vs.querySelector('#ap-err-back')?.addEventListener('click', () => setPage('day'));
+        }
+      } else {
+        try { renderProfilePage(vp); } catch (err) {
+          console.error('[Profile render error]', err);
+          vp.innerHTML = `<div class="ap-wrap"><div class="ap-topbar"><button type="button" class="ap-back" id="ap-perr-back">← Settings</button><h2 class="ap-title">Profile</h2><span></span></div><div class="g no ap-card"><strong>Could not load profile</strong><small>${esc(err?.message || err)}</small></div></div>`;
+          vp.querySelector('#ap-perr-back')?.addEventListener('click', () => setPage('settings'));
+        }
+      }
       window.scrollTo(0, 0);
     } else if (page === 'fitness') {
       vs.hidden = true; vp.hidden = true;
