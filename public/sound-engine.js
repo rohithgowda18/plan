@@ -443,46 +443,16 @@
     } else if (!s.music) {
       stopMusic();
     }
-    updateHeaderPill();
+    window.dispatchEvent(new CustomEvent('my27-sound-changed', { detail: s }));
   }
 
-  // ---------- 1-Tap Top-Bar Sound Pill ----------
-  function iconSvg(on) {
-    return on
-      ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'
-      : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
-  }
+  // Home header no longer renders a sound button — controls live in dedicated Settings page!
   function updateHeaderPill() {
-    const btn = document.getElementById('hdr-sound-btn');
-    if (!btn) return;
-    const s = cfg();
-    const active = Boolean(s.music || s.sound);
-    btn.setAttribute('aria-pressed', String(active));
-    btn.title = active ? 'Mute sound & real background music' : 'Enable sound & real background music';
-    btn.innerHTML = iconSvg(active);
-    btn.classList.toggle('is-on', active);
+    window.dispatchEvent(new CustomEvent('my27-sound-changed', { detail: cfg() }));
   }
   function injectHeaderPill() {
-    const header = document.querySelector('header');
-    if (!header || document.getElementById('hdr-sound-btn')) return;
-    const btn = document.createElement('button');
-    btn.id = 'hdr-sound-btn';
-    btn.type = 'button';
-    btn.className = 'hdr-icon-pill';
-    btn.setAttribute('aria-label', 'Toggle real music & sound effects');
-    btn.onclick = () => {
-      const s = getSettings();
-      const next = !(s.music || s.sound);
-      saveSettingsPatch({ sound: next, music: next });
-      liveOverride = null;
-      if (next) { ensureCtx(); preloadCoreSfx(); startMusic(); play('worldShift', null, true); }
-      else { stopMusic(); setAmbient('off'); }
-      updateHeaderPill();
-    };
-    const mb = header.querySelector('#mb');
-    if (mb) header.insertBefore(btn, mb);
-    else header.appendChild(btn);
-    updateHeaderPill();
+    const old = document.getElementById('hdr-sound-btn');
+    if (old) old.remove();
   }
 
   function unlock() {
@@ -590,6 +560,26 @@
       startMusic(tuneId === 'auto' ? activeWorldTune() : tuneId);
     },
     getTunes: () => Object.entries(TUNES).map(([id, t]) => ({ id, name: t.name })),
+    getSettings,
+    saveSettingsPatch,
+    toggleMusic: () => {
+      const s = getSettings();
+      const next = !s.music;
+      saveSettingsPatch({ music: next });
+      liveOverride = null;
+      if (next) { ensureCtx(); startMusic(); } else stopMusic();
+      window.dispatchEvent(new CustomEvent('my27-sound-changed', { detail: getSettings() }));
+      return next;
+    },
+    toggleSfx: () => {
+      const s = getSettings();
+      const next = !s.sound;
+      saveSettingsPatch({ sound: next });
+      liveOverride = null;
+      if (next) { ensureCtx(); preloadCoreSfx(); play('achieveBell', null, true); }
+      window.dispatchEvent(new CustomEvent('my27-sound-changed', { detail: getSettings() }));
+      return next;
+    },
     setAmbient,
     setMusic: (on) => (on ? startMusic() : stopMusic()),
     setTempoScale: (k) => { tempoScale = Math.max(0.75, Math.min(1.2, Number(k) || 1.0)); applyVolumes(); },

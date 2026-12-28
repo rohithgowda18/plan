@@ -50,8 +50,17 @@
     } catch {}
   }
 
+  function normalizeSpokenNumbers(s) {
+    const words = {
+      zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+      ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40,
+      fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100,
+    };
+    return String(s || '').toLowerCase().replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/g, (m) => words[m]);
+  }
+
   function runCommand(raw) {
-    const txt = String(raw || '').trim().toLowerCase();
+    const txt = normalizeSpokenNumbers(raw).trim();
     if (!txt) return false;
 
     // Water: "+2 water", "add 2 glasses water", "-1 water"
@@ -117,6 +126,8 @@
     if (txt === 'fitness' || txt === 'gym') { window.openFitnessStudio?.(); return true; }
     if (txt === 'planner' || txt === 'today') { document.querySelector('#fit-mode-pill button[data-fmode="planner"]')?.click(); return true; }
     if (txt === 'routine') { document.querySelector('#rt-tab-btn')?.click(); return true; }
+    if (txt === 'settings' || txt === 'setting') { window.openSettingsPage?.(); return true; }
+    if (txt === 'profile' || txt === 'achievements' || txt === 'medals') { window.openProfilePage?.(); return true; }
     if (txt === 'muscles') { window.openFitnessStudio?.(); setTimeout(() => document.querySelector('#fit-subnav button[data-frt="muscles"]')?.click(), 120); return true; }
     if (txt === 'barbell') { window.openFitnessStudio?.(); setTimeout(() => document.querySelector('#fit-subnav button[data-frt="barbell"]')?.click(), 120); return true; }
     if (txt === 'wrapped' || txt === 'wrap') { window.exportWrappedCard?.(); return true; }
@@ -195,26 +206,119 @@
     wrap.onclick = (e) => { if (e.target === wrap) wrap.hidden = true; };
   }
 
-  // ---------- 4. 1-Tap Offline Voice-to-Log (Web Speech API) ----------
-  function startVoiceLog(btn) {
+  // ---------- 4. Upgraded Voice & Quick-Log Sheet (Web Speech API + Android Fallback) ----------
+  let activeRec = null;
+  function stopActiveRec() {
+    if (activeRec) { try { activeRec.stop(); } catch {} activeRec = null; }
+    document.getElementById('hdr-mic-btn')?.classList.remove('listening');
+    document.getElementById('vs-mic-btn')?.classList.remove('listening');
+  }
+
+  function openVoiceSheet() {
+    let wrap = document.getElementById('voice-sheet-wrap');
+    if (!wrap) { wrap = document.createElement('div'); wrap.id = 'voice-sheet-wrap'; document.body.appendChild(wrap); }
+    wrap.hidden = false;
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast('Voice-to-Log needs Chrome/Edge or Android WebView speech support.'); return; }
-    try {
-      const rec = new SR();
-      rec.lang = 'en-IN';
-      rec.interimResults = false;
-      rec.maxAlternatives = 1;
-      btn.classList.add('listening');
-      toast('Listening… say "+2 water" or "log 3 sets curl 15 kg 12 reps"');
-      rec.onresult = (e) => {
-        const transcript = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript) || '';
-        btn.classList.remove('listening');
-        if (transcript) runCommand(transcript);
-      };
-      rec.onerror = () => { btn.classList.remove('listening'); toast('Could not hear speech — try again.'); };
-      rec.onend = () => btn.classList.remove('listening');
-      rec.start();
-    } catch { btn.classList.remove('listening'); toast('Voice mic unavailable.'); }
+
+    wrap.innerHTML = `<div class="vs-card">
+      <div class="vs-head">
+        <strong>Voice &amp; Quick Log</strong>
+        <button type="button" class="vs-close" id="vs-close" aria-label="Close">×</button>
+      </div>
+      <div class="vs-center">
+        <button type="button" class="vs-mic-btn" id="vs-mic-btn" aria-label="Start speaking">
+          <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>
+        </button>
+        <div class="vs-status" id="vs-status">${SR ? 'Tap the mic and speak clearly' : 'Live mic unsupported here — tap the keyboard mic below!'}</div>
+      </div>
+      <form class="vs-form" id="vs-form">
+        <input id="vs-input" placeholder='Say or type: "+2 water", "bench 60x10", "+30 protein"' autocomplete="off" style="font-size:16px;">
+        <button type="submit" class="vs-go">Run</button>
+      </form>
+      <div class="vs-chips">
+        ${['+1 water','+30 protein','bench 60x10','curl 15x12','focus 25','profile','settings'].map((c) => `<button type="button" data-vc="${c}">${c}</button>`).join('')}
+      </div>
+    </div>`;
+
+    const stEl = wrap.querySelector('#vs-status');
+    const inp = wrap.querySelector('#vs-input');
+    const micBtn = wrap.querySelector('#vs-mic-btn');
+    const hdrMic = document.getElementById('hdr-mic-btn');
+
+    const close = () => { stopActiveRec(); wrap.hidden = true; };
+    wrap.querySelector('#vs-close').onclick = close;
+    wrap.onclick = (e) => { if (e.target === wrap) close(); };
+    wrap.querySelector('#vs-form').onsubmit = (e) => {
+      e.preventDefault();
+      const v = inp.value.trim();
+      if (v) { runCommand(v); close(); }
+    };
+    wrap.querySelectorAll('[data-vc]').forEach((b) => {
+      b.onclick = () => { runCommand(b.dataset.vc); close(); };
+    });
+
+    const beginSpeech = (langCode, retried = false) => {
+      if (!SR) { inp.focus(); return; }
+      stopActiveRec();
+      try {
+        // Trigger runtime microphone permission cleanly on Android WebView / browsers
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => stream.getTracks().forEach((tr) => tr.stop())).catch(() => {});
+        }
+        const rec = new SR();
+        activeRec = rec;
+        rec.lang = langCode;
+        rec.interimResults = true;
+        rec.maxAlternatives = 1;
+        micBtn.classList.add('listening');
+        hdrMic?.classList.add('listening');
+        stEl.textContent = `Listening (${langCode})… say "+2 water" or "30 protein"`;
+
+        rec.onresult = (ev) => {
+          let txt = '';
+          let isFinal = false;
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            txt += ev.results[i][0].transcript;
+            if (ev.results[i].isFinal) isFinal = true;
+          }
+          inp.value = txt.trim();
+          stEl.textContent = isFinal ? `Heard: "${txt.trim()}"` : `Hearing: "${txt.trim()}"…`;
+          if (isFinal && txt.trim()) {
+            stopActiveRec();
+            runCommand(txt.trim());
+            setTimeout(close, 420);
+          }
+        };
+        rec.onerror = (err) => {
+          stopActiveRec();
+          const code = err && err.error;
+          if (!retried && (code === 'language-not-supported' || code === 'service-not-allowed')) {
+            beginSpeech('en-US', true);
+            return;
+          }
+          if (code === 'not-allowed') stEl.textContent = 'Mic permission blocked — allow microphone or tap keyboard mic below.';
+          else if (code === 'network') stEl.textContent = 'Speech needs internet on this device — use keyboard mic or type below.';
+          else if (code === 'no-speech') stEl.textContent = 'No speech heard — tap the mic and try again.';
+          else stEl.textContent = `Voice unavailable (${code || 'error'}) — type or use keyboard mic below.`;
+        };
+        rec.onend = () => {
+          micBtn.classList.remove('listening');
+          hdrMic?.classList.remove('listening');
+          activeRec = null;
+        };
+        rec.start();
+      } catch {
+        stopActiveRec();
+        stEl.textContent = 'Voice mic unavailable here — use your keyboard mic below.';
+      }
+    };
+
+    micBtn.onclick = () => {
+      if (activeRec) { stopActiveRec(); stEl.textContent = 'Stopped — tap mic to speak again.'; }
+      else beginSpeech(navigator.language || 'en-US');
+    };
+    if (SR) beginSpeech(navigator.language || 'en-US');
+    else setTimeout(() => inp.focus(), 120);
   }
 
   function injectHeaderMic() {
@@ -224,14 +328,14 @@
     btn.id = 'hdr-mic-btn';
     btn.type = 'button';
     btn.className = 'hdr-icon-pill';
-    btn.title = 'Voice-to-Log (offline Web Speech)';
-    btn.setAttribute('aria-label', 'Voice-to-Log');
+    btn.title = 'Voice & Quick Log';
+    btn.setAttribute('aria-label', 'Voice & Quick Log');
     btn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg>`;
-    btn.onclick = () => startVoiceLog(btn);
+    btn.onclick = () => openVoiceSheet();
     const foc = document.getElementById('hdr-focus-btn');
-    const snd = document.getElementById('hdr-sound-btn');
+    const mb = header.querySelector('#mb');
     if (foc) header.insertBefore(btn, foc);
-    else if (snd) header.insertBefore(btn, snd);
+    else if (mb) header.insertBefore(btn, mb);
     else header.appendChild(btn);
   }
 
@@ -331,6 +435,7 @@
       }
     });
     window.openCmdK = openCmdK;
+    window.openVoiceSheet = openVoiceSheet;
     window.exportWrappedCard = exportWrappedCard;
     window.My27RunCommand = runCommand;
   }
